@@ -1,5 +1,12 @@
+# Generated
 build/
-out/
 node_modules/
-.env
 *.blend1
+
+# Videos do not belong in git
+exports/
+*.mp4
+*.mov
+*.webm
+
+.env

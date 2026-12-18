@@ -1,4 +1,4 @@
-"""Build blender/reel.blend from build/scene.json, which reel.py measures from
+"""Build source/reel.blend from build/scene.json, which reel.py measures from
 storyboard.html. Run it through `reel.py build`.
 
 This file is the project's own copy: change it to give this reel motion the
@@ -514,7 +514,7 @@ def main():
     ready_to_open(scene)
     bpy.data.orphans_purge(do_recursive=True)
     bpy.ops.file.pack_all()
-    target = str(PROJECT / "blender/reel.blend")
+    target = str(PROJECT / "source/reel.blend")
     bpy.ops.wm.save_as_mainfile(filepath=target)
     bpy.ops.file.make_paths_relative()
     bpy.ops.wm.save_as_mainfile(filepath=target)

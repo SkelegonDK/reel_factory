@@ -6,13 +6,14 @@ to a file ready to upload.
 ![The example reel: five beats for an invented bread delivery](docs/sevenloaf.gif)
 
 You give your agent a website, a brand book or a repository. It writes the
-brand guidelines, agrees the tone and the purpose with you, and writes a
-five-beat story and script. It designs the five frames as HTML, which you open
-in a browser and comment on. Then it builds the reel in
+brand guidelines, agrees the tone and the purpose with you, and writes a story
+and script in five beats, for a 30-second ad unless you want another length. It
+designs the five beats as HTML, which you open in a browser and comment on.
+Once you approve them, it builds the reel in
 [Blender](https://www.blender.org), or in [Remotion](https://www.remotion.dev)
 if you do not have Blender, with an ElevenLabs voiceover if you want one.
 
-![The same five frames, with the area the platform covers in red](docs/storyboard-safe.png)
+![The same five beats, with the area the platform covers in red](docs/storyboard-safe.png)
 
 - **What you approve is what renders.** The frames are measured in Chrome and
   rebuilt from the measurements: same letters, same kerning, same colours.
@@ -28,28 +29,51 @@ footage.
 It supports Instagram and Facebook Reels, Stories, TikTok, YouTube Shorts,
 4:5 feed video for Instagram and LinkedIn, and 16:9.
 
+## What you get
+
+The skill creates one folder in the directory where you invoke it, and puts
+everything it makes in there:
+
+```
+spring-launch/
+  brand-guidelines.html   colours, type, logo, tone
+  storyboard.html         the five story beats, for a 30-second ad
+  source/                 the Blender file, or the Remotion project
+  exports/                the finished videos, one per platform
+  assets/                 fonts, logos, pictures and sound the pages use
+  brief.md, reel.json     purpose, and settings
+  build/                  measurements and previews, written by the script
+```
+
+The source files are only made after you have approved the five beats. The
+folder comes with a `.gitignore` that keeps videos out of git.
+
+[examples/sevenloaf](examples/sevenloaf) is such a folder.
+
 ## How it works
 
 ```mermaid
 flowchart TD
     source(["Website, brand book or repository"]) --> brand
-    brand["<b>1. Brand guidelines</b><br/>colours, fonts, logo, rules"] --> tone
+    brand["<b>1. Brand guidelines</b><br/>brand-guidelines.html"] --> tone
     tone["<b>2. Tone and purpose</b><br/>one audience, one call to action"] --> script
     script["<b>3. Story and script</b><br/>five beats"] --> frames
-    frames["<b>4. Five HTML frames</b><br/>checked for safe zones and contrast"] --> voiced
+    frames["<b>4. The five beats</b><br/>storyboard.html"] --> approved
+    approved{"All five<br/>approved?"} -- no --> frames
+    approved -- yes --> voiced
     voiced{"Voiceover?"} -- yes --> voice
     voiced -- no --> engine
     voice["<b>5. ElevenLabs voice</b><br/>the reel retimes to the recording"] --> engine
     engine{"Blender 5.3<br/>or newer?"} -- yes --> blender
     engine -- no --> remotion
-    blender["<b>6. Blender file</b><br/>organised for editing"] --> render
-    remotion["<b>6. Remotion project</b><br/>simpler motion"] --> render
-    render["<b>7. Render</b><br/>encoded and verified"] --> files(["One video per platform"])
+    blender["<b>6. Blender file</b><br/>source/"] --> render
+    remotion["<b>6. Remotion project</b><br/>source/"] --> render
+    render["<b>7. Export</b><br/>encoded and verified"] --> files(["One video per platform<br/>exports/"])
 
     classDef gate fill:#FFC93C,stroke:#141C4B,color:#141C4B
     classDef plain fill:#DDE4FF,stroke:#141C4B,color:#141C4B
     class brand,tone,script,frames,voice,blender,remotion gate
-    class source,voiced,engine,render,files plain
+    class source,approved,voiced,engine,render,files plain
 ```
 
 At every yellow step the agent shows you the work and waits for your approval.
@@ -89,15 +113,15 @@ uv run skills/reel-factory/scripts/reel.py still examples/sevenloaf
 uv run skills/reel-factory/scripts/reel.py render examples/sevenloaf
 ```
 
-Everything lands in `examples/sevenloaf/out/`. The 22-second example takes
-about five minutes to render in Blender on an Apple silicon Mac, and under a
+The videos land in `examples/sevenloaf/exports/`. The 30-second example takes
+about seven minutes to render in Blender on an Apple silicon Mac, and under a
 minute in Remotion. The Remotion version has the same layout, timing and
 entrances, but no camera, motion blur or grain.
 
 [The storyboard reference](skills/reel-factory/references/storyboard.md) lists
 the HTML attributes that control timing and motion.
 
-## What is where
+## What is where in this repository
 
 | Path | Contents |
 | --- | --- |
@@ -112,7 +136,7 @@ the HTML attributes that control timing and motion.
 The code is under the [MIT licence](LICENSE). Sevenloaf is an invented company;
 its drawings are part of this repository. The example uses
 [Bricolage Grotesque](https://github.com/ateliertriay/bricolage) under the
-[SIL Open Font License](examples/sevenloaf/brand/fonts/OFL.txt).
+[SIL Open Font License](examples/sevenloaf/assets/brand/fonts/OFL.txt).
 
 Blender is free to use. Remotion needs a
 [paid licence](https://www.remotion.dev/license) for companies of four or more

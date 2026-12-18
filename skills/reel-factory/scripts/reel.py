@@ -5,13 +5,13 @@
 """Turn a storyboard.html into a rendered reel.
 
   uv run reel.py doctor                            what this machine can render with
-  uv run reel.py new <dir> --platform <id> ...     scaffold a project
+  uv run reel.py new <name> --platform <id> ...    create the reel's folder in the current directory
   uv run reel.py storyboard <dir>                  measure and check the five frames
   uv run reel.py voices [--language da]            list ElevenLabs voices
   uv run reel.py voice <dir> --voice-id <id>       record the voiceover
-  uv run reel.py build <dir>                       build the Blender file (or Remotion scene)
+  uv run reel.py build <dir>                       build source/: the Blender file or Remotion project
   uv run reel.py still <dir> [--at 1.5 ...]        render test frames
-  uv run reel.py render <dir> [--master]           render, mix, encode per platform, verify
+  uv run reel.py render <dir> [--master]           render and verify one video per platform in exports/
 """
 
 import argparse
@@ -115,13 +115,14 @@ def new(args):
     title = args.title or project.name
     shutil.copytree(ASSETS / "project", project, dirs_exist_ok=True)
     for folder in ["brand/fonts", "media", "audio"]:
-        (project / folder).mkdir(parents=True, exist_ok=True)
-    values = {"title": title, "language": args.language, "platforms": ", ".join(args.platform), "width": width, "height": height, **safe}
-    for name in ["storyboard.html", "brief.md"]:
+        (project / "assets" / folder).mkdir(parents=True, exist_ok=True)
+    values = {"title": title, "language": args.language, "platforms": ", ".join(args.platform), "seconds": args.seconds, "width": width, "height": height, **safe}
+    for name in ["brand-guidelines.html", "storyboard.html", "brief.md"]:
         file = project / name
         file.write_text(re.sub(r"\{\{(\w+)\}\}", lambda m: str(values[m[1]]), file.read_text()))
     settings = {
-        "title": title, "platforms": args.platform, "fps": 30,
+        "title": title, "platforms": args.platform, "seconds": args.seconds, "fps": 30,
+        "beats_approved": False,
         "engine": "blender" if blender() else "remotion",
         "voice": None, "music": None, "grain": 0.03,
     }
@@ -240,7 +241,7 @@ def check(project, board):
     (width, height), safe, rails = frame_spec(config(project)["platforms"])
     if board["safe"] != safe:
         errors.append(f"storyboard.html declares safe zone {board['safe']}, but the platforms in reel.json need {safe}")
-    for file in ["brand/brand.md", "brand/tokens.css", "brief.md", "storyboard.html"]:
+    for file in ["brand-guidelines.html", "assets/brand/tokens.css", "brief.md", "storyboard.html"]:
         if "FILLME" in (project / file).read_text():
             errors.append(f"{file} still contains FILLME")
     if len(board["frames"]) != 5:
@@ -310,19 +311,18 @@ def contact_sheet(pictures, target, height=960):
     scaled = "".join(f"[{i}]scale=-2:{height},pad=iw+16:ih:8:0:white[s{i}];" for i in range(len(pictures)))
     joined = "".join(f"[s{i}]" for i in range(len(pictures)))
     stack = f"{joined}hstack={len(pictures)}" if len(pictures) > 1 else f"{joined}null"
-    target.parent.mkdir(exist_ok=True)
     ffmpeg(*inputs, "-filter_complex", scaled + stack, "-frames:v", "1", "-update", "1", target)
 
 
 def storyboard(args):
     board = measure(args.project)
     for suffix, name in [("", "storyboard"), ("-safe", "storyboard-safe")]:
-        contact_sheet([args.project / f"build/frames-html/{f['id']}{suffix}.png" for f in board["frames"]], args.project / f"out/{name}.png")
+        contact_sheet([args.project / f"build/frames-html/{f['id']}{suffix}.png" for f in board["frames"]], args.project / f"build/{name}.png")
     check(args.project, board)
     prepare_fonts(args.project, board)
     timeline(args.project, board)
     print_timeline(args.project, board)
-    print(f"ok: {board['total'] / board['fps']:.1f} s, see {args.project}/out/storyboard-safe.png")
+    print(f"ok: {board['total'] / board['fps']:.1f} s, see {args.project}/build/storyboard-safe.png")
 
 
 # --- Voice ------------------------------------------------------------------------------------
@@ -354,13 +354,13 @@ def voice(args):
         f"/v1/text-to-speech/{urllib.parse.quote(args.voice_id)}/with-timestamps?output_format=mp3_44100_192",
         {"text": script, "model_id": args.model, "language_code": board["language"][:2]},
     )
-    audio = args.project / "audio"
+    audio = args.project / "assets/audio"
     audio.mkdir(exist_ok=True)
     (audio / "voiceover.mp3").write_bytes(base64.b64decode(take["audio_base64"]))
     if not take.get("alignment"):
         sys.exit(f"The take is saved in {audio}/voiceover.mp3, but without word times. Transcribe it as references/voice.md describes.")
     (audio / "words.json").write_text(json.dumps(words_from_characters(take["alignment"]), ensure_ascii=False, indent=1))
-    settings = config(args.project) | {"voice": {"file": "audio/voiceover.mp3", "words": "audio/words.json", "id": args.voice_id, "model": args.model}}
+    settings = config(args.project) | {"voice": {"file": "assets/audio/voiceover.mp3", "words": "assets/audio/words.json", "id": args.voice_id, "model": args.model}}
     (args.project / "reel.json").write_text(json.dumps(settings, ensure_ascii=False, indent=2) + "\n")
     timeline(args.project, board)
     print_timeline(args.project, board)
@@ -468,10 +468,13 @@ def print_timeline(project, board):
         for g in f["groups"]:
             if (g["end"] - g["start"]) / fps < 0.8:
                 print(f"warning: {f['id']}/{g['name']} is on screen for {max(0, g['end'] - g['start']) / fps:.1f} s; cue it earlier or lengthen the beat")
+    seconds, target = board["total"] / fps, config(project)["seconds"]
+    if abs(seconds - target) > target * 0.1:
+        print(f"warning: the reel is {seconds:.1f} s, and reel.json asks for {target} s")
     for platform in config(project)["platforms"]:
         shortest, longest = PLATFORMS[platform]["seconds"]
-        if not shortest <= board["total"] / fps <= longest:
-            sys.exit(f"error: {platform} takes {shortest} to {longest} s, the reel is {board['total'] / fps:.1f} s.")
+        if not shortest <= seconds <= longest:
+            sys.exit(f"error: {platform} takes {shortest} to {longest} s, the reel is {seconds:.1f} s.")
 
 
 # --- Fonts -----------------------------------------------------------------------------------------------
@@ -563,8 +566,13 @@ TRANSITIONS = ["rise", "fade", "cut"]
 
 
 def build(args):
-    project = args.project
+    project, source = args.project, args.project / "source"
+    if not config(project)["beats_approved"]:
+        sys.exit('error: the five beats are not approved. Show them to the user; when they agree, set "beats_approved": true in reel.json.')
     engine = config(project)["engine"]
+    started = (source / {"blender": "build.py", "remotion": "package.json"}[engine]).exists()
+    if source.exists() and not started:
+        sys.exit(f"error: {source} was not made for {engine}; move it away first.")
     (project / "build/scene.json").unlink(missing_ok=True)
     board = measure(project)
     check(project, board)
@@ -576,26 +584,26 @@ def build(args):
     scene = {k: board[k] for k in keep} | {"title": config(project)["title"], "grain": config(project)["grain"], "width": width, "height": height, "exit": EXIT}
     (project / "build/scene.json").write_text(json.dumps(scene, ensure_ascii=False, indent=1))
     shutil.rmtree(project / "build/frames", ignore_errors=True)
-    if not (project / engine).exists():
-        shutil.copytree(ASSETS / engine, project / engine)
+    if not started:
+        shutil.copytree(ASSETS / engine, source)
     print_timeline(project, board)
     if engine == "blender":
-        log = subprocess.run([blender() or sys.exit("Blender not found; set BLENDER or use \"engine\": \"remotion\"."), "-b", "--factory-startup", "--python-exit-code", "1", "-P", project / "blender/build.py"], capture_output=True, text=True, stdin=subprocess.DEVNULL)
+        log = subprocess.run([blender() or sys.exit("Blender not found; set BLENDER or use \"engine\": \"remotion\"."), "-b", "--factory-startup", "--python-exit-code", "1", "-P", source / "build.py"], capture_output=True, text=True, stdin=subprocess.DEVNULL)
         if log.returncode:
             sys.exit(log.stdout[-3000:] + log.stderr[-3000:])
-        print(f"built {project}/blender/reel.blend")
+        print(f"built {source}/reel.blend")
     else:
-        if not (project / "remotion/node_modules").exists():
-            run("bun", "install", cwd=project / "remotion")
-        run("bun", "run", "lint", cwd=project / "remotion")
-        print(f"built {project}/build/scene.json; preview with: cd {project}/remotion && bun run dev")
+        if not (source / "node_modules").exists():
+            run("bun", "install", cwd=source)
+        run("bun", "run", "lint", cwd=source)
+        print(f"built {source}; preview with: cd {source} && bun run dev")
 
 
 def load_scene(project):
     file = project / "build/scene.json"
     if not file.exists():
         sys.exit("error: there is no finished build; run build first.")
-    inputs = [project / name for name in ["storyboard.html", "reel.json", "brand/tokens.css"]]
+    inputs = [project / name for name in ["storyboard.html", "reel.json", "assets/brand/tokens.css"]]
     if any(i.stat().st_mtime > file.stat().st_mtime for i in inputs):
         print("warning: the storyboard changed after the last build; run build to pick that up.")
     return json.loads(file.read_text())
@@ -606,15 +614,15 @@ def draw(project, folder, frames=None):
     folder.mkdir(parents=True, exist_ok=True)
     if config(project)["engine"] == "blender":
         what = ["-f", ",".join(map(str, frames))] if frames else ["-a"]
-        run(blender(), "-b", project / "blender/reel.blend", "-o", folder / "f_####", *what, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL)
+        run(blender(), "-b", project / "source/reel.blend", "-o", folder / "f_####", *what, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL)
         return
     # Remotion's own headless Chrome does not paint on every system, so use the installed one.
     options = ["--public-dir=..", f"--browser-executable={chrome()}", "--chrome-mode=chrome-for-testing", "--image-format=png", "--log=error"]
     if frames:
         for n in frames:
-            run("bunx", "remotion", "still", "src/index.ts", "Reel", folder / f"f_{n:04d}.png", f"--frame={n}", *options, cwd=project / "remotion")
+            run("bunx", "remotion", "still", "src/index.ts", "Reel", folder / f"f_{n:04d}.png", f"--frame={n}", *options, cwd=project / "source")
     else:
-        run("bunx", "remotion", "render", "src/index.ts", "Reel", folder, "--sequence", "--image-sequence-pattern=f_[frame].[ext]", *options, cwd=project / "remotion")
+        run("bunx", "remotion", "render", "src/index.ts", "Reel", folder, "--sequence", "--image-sequence-pattern=f_[frame].[ext]", *options, cwd=project / "source")
 
 
 def still(args):
@@ -625,15 +633,15 @@ def still(args):
     folder = args.project / "build/stills"
     shutil.rmtree(folder, ignore_errors=True)
     draw(args.project, folder, frames)
-    contact_sheet(sorted(folder.glob("f_*.png")), args.project / "out/stills.png")
-    print(f"frames {frames}: {args.project}/out/stills.png")
+    contact_sheet(sorted(folder.glob("f_*.png")), args.project / "build/stills.png")
+    print(f"frames {frames}: {args.project}/build/stills.png")
 
 
 def render(args):
     project = args.project
     scene = load_scene(project)
     folder = project / "build/frames"
-    blend = project / "blender/reel.blend"
+    blend = project / "source/reel.blend"
     if any(f.stat().st_mtime < blend.stat().st_mtime for f in folder.glob("f_*.png") if blend.exists()):
         shutil.rmtree(folder)  # the file was edited after these frames
     draw(project, folder)
@@ -645,16 +653,16 @@ def render(args):
     # PNG is full-range RGB; convert with the BT.709 matrix that the file then declares.
     bt709 = ["-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-color_range", "tv"]
     to_709 = "scale=out_color_matrix=bt709:out_range=tv,setparams=color_primaries=bt709:color_trc=bt709:colorspace=bt709"
-    (project / "out").mkdir(exist_ok=True)
+    (project / "exports").mkdir(exist_ok=True)
     if args.master:
-        master = project / f"out/{name}-master.mov"
+        master = project / f"exports/{name}-master.mov"
         ffmpeg(*picture, "-vf", to_709, "-c:v", "prores_ks", "-profile:v", "3", "-pix_fmt", "yuv422p10le", *bt709, "-c:a", "pcm_s16le", master, cwd=folder)
         print(master)
-    ffmpeg("-i", project / f"build/frames-html/{scene['frames'][0]['id']}.png", "-q:v", "2", "-update", "1", project / f"out/{name}-cover.jpg")
+    ffmpeg("-i", project / f"build/frames-html/{scene['frames'][0]['id']}.png", "-q:v", "2", "-update", "1", project / f"exports/{name}-cover.jpg")
     for platform in config(project)["platforms"]:
         spec = PLATFORMS[platform]
         rate = spec["video"]["maxrate"]
-        target = project / f"out/{name}-{platform}.mp4"
+        target = project / f"exports/{name}-{platform}.mp4"
         ffmpeg(
             *picture, "-vf", to_709,
             "-c:v", "libx264", "-preset", "slow", "-profile:v", "high", "-pix_fmt", "yuv420p", "-crf", spec["video"]["crf"],
@@ -702,6 +710,7 @@ def main():
     sub.add_argument("--platform", action="append", choices=PLATFORMS, required=True)
     sub.add_argument("--language", default="en")
     sub.add_argument("--title")
+    sub.add_argument("--seconds", type=int, default=30, help="target length")
     command(storyboard)
     command(voices, project=False).add_argument("--language")
     sub = command(voice)

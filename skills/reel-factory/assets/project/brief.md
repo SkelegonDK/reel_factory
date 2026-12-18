@@ -5,5 +5,5 @@
 - **The one thing they should remember:** FILLME
 - **Call to action:** FILLME
 - **Platforms:** {{platforms}}
-- **Length:** FILLME seconds
+- **Length:** {{seconds}} seconds
 - **Claims and their evidence:** FILLME

@@ -1,21 +1,25 @@
 # Five beats and a script
 
-| Beat | Its job | Typical length |
+The default is a 30-second ad. For another length, scale the beats and keep
+the order.
+
+| Beat | Its job | In 30 s |
 | --- | --- | --- |
-| `hook` | Stop the thumb. Name something the viewer recognises or did not expect. | 2-3.5 s |
-| `tension` | What that costs them, or why it stays that way. | 3-4 s |
-| `turn` | The product or idea, as the answer to exactly that. | 4-6 s |
-| `proof` | Show it working: a real screen, step, figure or result. | 4-7 s |
-| `action` | One thing to do, the name, where to go. | 3-5 s |
+| `hook` | Stop the thumb. Name something the viewer recognises or did not expect. | 3-5 s |
+| `tension` | What that costs them, or why it stays that way. | 5-6 s |
+| `turn` | The product or idea, as the answer to exactly that. | 6-7 s |
+| `proof` | Show it working: a real screen, step, figure or result. | 6-8 s |
+| `action` | One thing to do, the name, where to go. | 6-7 s |
 
 The order serves the purpose. A recruitment or event reel may put proof before
 the turn, but keep five beats with one idea each.
 
 ## Lines
 
-- One line per beat, written to be heard. One breath, 5 to 14 words.
+- One line per beat, written to be heard. One breath, 8 to 15 words.
 - About 2.4 words a second: 15 s is some 30 words, 20 s some 42, 30 s some 65.
-  `REEL storyboard` prints the real timing and marks fast beats.
+  `REEL storyboard` prints the real timing, marks fast beats
+  and warns when the reel is not near the length in `reel.json`.
 - The hook makes sense without the logo, the sound or the second beat.
 - The same noun all the way through. Do not rename the product for variety.
 - Each claim is in the brief with its evidence, or it goes.

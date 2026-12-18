@@ -1,14 +1,14 @@
 # The storyboard
 
-`storyboard.html` holds five `<section class="frame">`, at full pixel size and
-shown smaller on the page. Write normal HTML and CSS. Open the file in a
+`storyboard.html` holds the five story beats, each a `<section class="frame">`
+at full pixel size, shown smaller on the page. Write normal HTML and CSS. Open the file in a
 browser and press S to toggle the safe zone.
 
 ```html
 <section class="frame" id="proof" data-say="Pick your loaf, pick your days." style="background: var(--dusk)">
-  <div class="logo" data-persist="logo"><img src="brand/logo.svg" alt="" />Sevenloaf</div>
+  <div class="logo" data-persist="logo"><img src="assets/brand/logo.svg" alt="" />Sevenloaf</div>
   <p class="headline" data-caption data-motion="rise"></p>
-  <img class="photo" data-motion="slide-left" data-depth="front" data-shots="days 1.6 70 40" src="media/app.png" alt="" />
+  <img class="photo" data-motion="slide-left" data-depth="front" data-shots="days 1.6 70 40" src="assets/media/app.png" alt="" />
   <p class="chip" data-motion="pop" data-cue="loaf">Country sourdough</p>
 </section>
 ```
@@ -49,9 +49,9 @@ filters, transforms, clipping, uneven borders or corners, text decoration, and
 edited in Blender, so keep real copy out of it. Video clips are not supported;
 use a still.
 
-Elements with `data-motion` or `data-persist` cannot be nested. An element that comes later in the HTML is
-drawn on top, so it may not have a deeper `data-depth` than what it covers.
-Let art that touches the frame's edge run 50 px past it: the camera moves.
+Elements with `data-motion` or `data-persist` cannot be nested. An element that
+comes later in the HTML is drawn on top, so it may not have a deeper
+`data-depth` than what it covers. Let art that touches the frame's edge run 50 px past it: the camera moves.
 
 ## Designing the five
 

@@ -1,4 +1,4 @@
-// Plays build/scene.json: the same moves as blender/build.py, without the camera.
+// Plays build/scene.json: the same moves as the Blender version, without the camera.
 // This is the project's own copy; change it for motion the storyboard cannot describe.
 import { Audio } from "@remotion/media";
 import { AbsoluteFill, Easing, Img, interpolate, staticFile, useCurrentFrame } from "remotion";

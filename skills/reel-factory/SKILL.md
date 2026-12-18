@@ -8,17 +8,39 @@ metadata:
 
 # Reel factory
 
-Five HTML frames are the whole reel: design, copy, voiceover lines and motion
+Five HTML frames, one per story beat, are the whole reel: design, copy, voiceover lines and motion
 live in `storyboard.html`. A script measures every letter and box in Chrome,
 and Blender or Remotion is built from those measurements. What the user
 approves in the browser is what renders, and a change is made in one place.
 
 `REEL` below stands for `uv run <this skill's directory>/scripts/reel.py`.
 
+## The folder
+
+Every reel gets its own folder, created in the directory where the user invoked
+you. Everything you make goes in it, and nothing outside it. Tell the user its
+full path before you create it.
+
+```
+spring-launch/
+  brand-guidelines.html   colours, type, logo, tone
+  storyboard.html         the five story beats, for a 30-second ad
+  source/                 the Blender file, or the Remotion project
+  exports/                the finished videos, one per platform
+  assets/                 fonts, logos, pictures and sound the pages use
+  brief.md, reel.json     purpose, and settings
+  build/                  measurements and previews, written by the script
+```
+
 ## Rules
 
 - **Stop at each gate.** Steps marked ⏸ end with the user's approval. Show the
   work, ask, and wait. Rendering takes minutes; a wrong script wastes all of it.
+- **No source files before the five beats are approved.** Only then set
+  `"beats_approved": true` in `reel.json`; `build` refuses without it. If a beat
+  changes later, show it again before you build.
+- **Never commit a video to git.** The folder's `.gitignore` leaves out
+  `exports/` and video files; do not force them in.
 - Ask only what you cannot find out. Group the questions, and offer a
   recommendation with each.
 - Never invent a brand, a claim, a customer, a number or a quote. What the
@@ -36,22 +58,24 @@ Ask the user for a source to build the brand guidelines from: a website, a
 brand book, a design system or code repository, or a folder of assets. Ask in
 the same message for the platforms, which set the frame, and the language.
 
-Scaffold the project where the user wants it. Platforms that share a frame
-size share one project, and its safe zone satisfies all of them:
+Create the folder from the directory the user is in. Platforms that share a
+frame size share one folder, and its safe zone satisfies all of them:
 
 ```
-REEL new <dir> --platform instagram-reels --platform tiktok --language da --title "Spring launch"
+REEL new spring-launch --platform instagram-reels --platform tiktok --language da --title "Spring launch"
 ```
 
-`REEL new -h` lists the platforms. Read [references/brand.md](references/brand.md),
-then fill in `brand/brand.md` and `brand/tokens.css`, and copy fonts and logos
-into `brand/`. Show the guidelines and have them confirmed.
+The length is 30 seconds unless you pass `--seconds`. `REEL new -h` lists the
+platforms. Read [references/brand.md](references/brand.md),
+then fill in `brand-guidelines.html` and `assets/brand/tokens.css`, and copy
+fonts and logos into `assets/brand/`. Look at the page, give the user its path,
+and have the guidelines confirmed.
 
 ## 2. Tone and purpose ⏸
 
 Settle the tone of the copy: form of address, three traits with an example line
 each, words to use and to avoid. Derive it from the source's own writing, and
-record it in `brand/brand.md`.
+record it in `brand-guidelines.html`.
 
 Then the purpose, in `brief.md`: one outcome, one audience, one thing to
 remember, one call to action, the length, and the evidence for every claim.
@@ -66,7 +90,7 @@ aloud in your head for pace. When the user approves, the script is final.
 Then ask: **should it have a voiceover?** Step 5 makes it. A reel must also
 work muted, so the captions stay either way.
 
-## 4. Five HTML frames ⏸
+## 4. The five beats in HTML ⏸
 
 Read [references/storyboard.md](references/storyboard.md), then design the
 frames in `storyboard.html`. Run
@@ -76,11 +100,13 @@ REEL storyboard <dir>
 ```
 
 It checks safe zones, contrast, fonts, overlaps, cues and unsupported CSS, and
-draws `out/storyboard-safe.png` with the platform's own interface area tinted.
+draws `build/storyboard-safe.png` with the platform's own interface area tinted.
 Fix every error, judge every warning, and **look at the picture** before
 showing it. Give the user the picture and the path to `storyboard.html`.
 
-This is the last cheap place to change something. Ask for notes by beat.
+This is the last cheap place to change something. Ask for notes by beat, and
+ask plainly whether all five are approved. When they are, set
+`"beats_approved": true` in `reel.json`.
 
 ## 5. Voiceover, if wanted ⏸
 
@@ -90,9 +116,9 @@ MCP server if there is one; otherwise ask for an API key in the
 hear the take. The reel retimes itself to the recording.
 
 Ask for music too. Use only a file the user has the rights to; set it in
-`reel.json`: `"music": {"file": "audio/music.mp3", "volume": 0.15}`.
+`reel.json`: `"music": {"file": "assets/audio/music.mp3", "volume": 0.15}`.
 
-## 6. Build and prepare the file ⏸
+## 6. Build the source files ⏸
 
 `reel.json` has the engine: `blender` when version 5.3 or newer is installed,
 else `remotion`. Tell the user when it is Remotion: that version has no camera,
@@ -105,10 +131,10 @@ REEL still <dir>                 # one late frame per beat
 REEL still <dir> --at 3.4 3.6    # any moment, in seconds
 ```
 
-Look at `out/stills.png`, also in the middle of transitions and push-ins.
+Look at `build/stills.png`, also in the middle of transitions and push-ins.
 Compare it with the storyboard.
 
-The result is prepared for editing. `blender/reel.blend` opens on the rendered
+The result is prepared for editing. `source/reel.blend` opens on the rendered
 camera view with the sound in sync, one collection per beat, a marker per
 beat, one material per brand colour, live text, and a few Bezier keys per
 move. All fonts, images and sound are packed into it. Tell the user where to
@@ -117,16 +143,16 @@ change things:
 | To change | Edit | Then |
 | --- | --- | --- |
 | Copy, layout, cues, motion | `storyboard.html` | `build` |
-| Colours, fonts | `brand/tokens.css` | `build` |
+| Colours, fonts | `assets/brand/tokens.css` | `build` |
 | Music, grain, platforms | `reel.json` | `build` |
-| Motion the storyboard cannot describe | `blender/build.py` (or `remotion/src/Reel.tsx`), the project's own copy | `build` |
-| One-off touches by hand | `blender/reel.blend` | `render` |
+| Motion the storyboard cannot describe | `source/build.py` (or `source/src/Reel.tsx`), this reel's own copy | `build` |
+| One-off touches by hand | `source/reel.blend` | `render` |
 
 **`build` replaces `reel.blend`.** Before building again, ask whether the user
 has edited it by hand. If so, make the change in the file instead, or have
 them save their version under another name.
 
-## 7. Render
+## 7. Export
 
 Tell the user roughly how long it takes: time a few stills and multiply. Run
 it in the background. An interrupted Blender render resumes where it stopped.
@@ -136,8 +162,8 @@ REEL render <dir>             # one file per platform
 REEL render <dir> --master    # and a ProRes master for further editing
 ```
 
-Each file is encoded for its platform and checked with `ffprobe`. The hook frame
-is saved beside them as a cover image. The codec choices are in
+The videos land in `exports/`, each encoded for its platform and checked with
+`ffprobe`. The hook frame is saved beside them as a cover image. The codec choices are in
 [references/platforms.md](references/platforms.md). Take frames from the
 finished file, look at them, and report the paths, length, size and anything
 that is still assumed or unlicensed.

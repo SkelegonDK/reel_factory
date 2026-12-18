@@ -21,19 +21,21 @@ When sources disagree, name the conflict and ask.
 
 ## Writing it down
 
-`brand/brand.md` has the headings. Keep each rule testable: "headlines in
+`brand-guidelines.html` has the headings. Keep each rule testable: "headlines in
 ExtraBold, sentence case, -2% tracking" rather than "bold, modern type".
 
-`brand/tokens.css` holds the same colours and fonts as CSS. Name colours by
-the brand's own names; those names become the material names in Blender.
+`assets/brand/tokens.css` holds the colours and fonts. Name colours by the
+brand's own names; those names become the material names in Blender. The page
+reads its values from there: list each colour as `data-token="name"`, and each
+pair that may carry text as `data-pair="text surface"`, which shows its contrast.
 
-- Note which colour pairs reach a contrast of 4.5:1 (3:1 for text above 40 px).
+- A text pair needs a contrast of 4.5:1, or 3:1 above 40 px.
 - Colours must be plain values. Gradients belong on single elements in the
   storyboard, with `data-raster`.
 
 ## Fonts
 
-Copy the font files into `brand/fonts/` (woff2, ttf, otf; variable fonts are
+Copy the font files into `assets/brand/fonts/` (woff2, ttf, otf; variable fonts are
 fine) with one `@font-face` each. A font installed on the machine or loaded
 from a CDN does not count.
 

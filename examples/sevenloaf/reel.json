@@ -4,7 +4,9 @@
     "instagram-reels",
     "tiktok"
   ],
+  "seconds": 30,
   "fps": 30,
+  "beats_approved": true,
   "engine": "blender",
   "voice": null,
   "music": null,
