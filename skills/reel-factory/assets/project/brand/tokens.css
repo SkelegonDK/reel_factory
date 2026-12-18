@@ -1,0 +1,14 @@
+/* Brand tokens, taken from the source named in brand.md. Every colour here
+   becomes a named material in Blender. */
+@font-face {
+  font-family: "FILLME";
+  src: url("fonts/FILLME.woff2");
+  font-weight: 700;
+}
+
+:root {
+  --font: "FILLME";
+  --surface: #FILLME;
+  --ink: #FILLME;
+  --accent: #FILLME;
+}

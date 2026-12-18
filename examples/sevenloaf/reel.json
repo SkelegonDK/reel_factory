@@ -1,0 +1,12 @@
+{
+  "title": "Sevenloaf",
+  "platforms": [
+    "instagram-reels",
+    "tiktok"
+  ],
+  "fps": 30,
+  "engine": "blender",
+  "voice": null,
+  "music": null,
+  "grain": 0.03
+}

@@ -1,0 +1,52 @@
+<!doctype html>
+<!-- The five frames of the reel: design, copy, voiceover and motion in one
+     file. Open it in a browser; press S to toggle the safe zone. -->
+<html lang="{{language}}">
+  <head>
+    <meta charset="utf-8" />
+    <title>{{title}}</title>
+    <link rel="stylesheet" href="brand/tokens.css" />
+    <style>
+      /* Written by `reel.py new` for: {{platforms}} */
+      :root {
+        --w: {{width}}px;
+        --h: {{height}}px;
+        --safe-top: {{top}}px;
+        --safe-right: {{right}}px;
+        --safe-bottom: {{bottom}}px;
+        --safe-left: {{left}}px;
+      }
+    </style>
+    <link rel="stylesheet" href="board.css" />
+    <style>
+      .frame { color: var(--ink); font-family: var(--font); }
+      .copy {
+        position: absolute;
+        inset: var(--safe-top) var(--safe-right) var(--safe-bottom) var(--safe-left);
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        gap: 32px;
+      }
+      .headline { font-size: 88px; font-weight: 700; line-height: 1.1; }
+    </style>
+  </head>
+  <body>
+    <section class="frame" id="hook" data-say="FILLME hook line." style="background: var(--surface)">
+      <div class="copy"><p class="headline" data-caption data-motion="fade"></p></div>
+    </section>
+    <section class="frame" id="tension" data-say="FILLME tension line." style="background: var(--surface)">
+      <div class="copy"><p class="headline" data-caption data-motion="fade"></p></div>
+    </section>
+    <section class="frame" id="turn" data-say="FILLME turn line." style="background: var(--surface)">
+      <div class="copy"><p class="headline" data-caption data-motion="fade"></p></div>
+    </section>
+    <section class="frame" id="proof" data-say="FILLME proof line." style="background: var(--surface)">
+      <div class="copy"><p class="headline" data-caption data-motion="fade"></p></div>
+    </section>
+    <section class="frame" id="action" data-say="FILLME action line." style="background: var(--surface)">
+      <div class="copy"><p class="headline" data-caption data-motion="fade"></p></div>
+    </section>
+    <script src="board.js"></script>
+  </body>
+</html>

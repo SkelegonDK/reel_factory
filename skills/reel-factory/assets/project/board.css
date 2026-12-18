@@ -1,0 +1,32 @@
+/* The storyboard page itself. The look of the reel belongs in storyboard.html. */
+* { box-sizing: border-box; margin: 0; }
+body { display: flex; flex-wrap: wrap; gap: 24px; padding: 24px; background: #d9d9d9; }
+.frame {
+  position: relative;
+  flex: none;
+  width: var(--w);
+  height: var(--h);
+  overflow: hidden;
+  zoom: 0.33;
+  font-optical-sizing: none;
+  font-variant-ligatures: none;
+  text-rendering: geometricPrecision;
+}
+.frame img, .frame svg { display: block; }
+
+.show-safe .frame::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border: solid rgb(255 0 80 / 0.28);
+  border-width: var(--safe-top) var(--safe-right) var(--safe-bottom) var(--safe-left);
+  pointer-events: none;
+}
+
+/* reel.py measures and photographs the frames at full size. */
+.measure body { display: block; width: max-content; padding: 400px; }
+.measure .frame { zoom: 1; margin-bottom: 400px; }
+.raster, .raster body { background: transparent !important; }
+.raster .frame { overflow: visible; }
+.raster * { visibility: hidden !important; }
+.raster .raster-target, .raster .raster-target * { visibility: visible !important; }

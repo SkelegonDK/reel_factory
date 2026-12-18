@@ -1,0 +1,34 @@
+{
+  "instagram-reels": {
+    "size": [1080, 1920], "safe": [269, 65, 672, 65],
+    "video": { "crf": 16, "maxrate": 20 }, "audio": 128, "seconds": [3, 900], "megabytes": 300
+  },
+  "facebook-reels": {
+    "size": [1080, 1920], "safe": [269, 65, 672, 65],
+    "video": { "crf": 16, "maxrate": 20 }, "audio": 128, "seconds": [3, 900], "megabytes": 300
+  },
+  "stories": {
+    "size": [1080, 1920], "safe": [269, 65, 672, 65],
+    "video": { "crf": 16, "maxrate": 20 }, "audio": 128, "seconds": [3, 60], "megabytes": 100
+  },
+  "tiktok": {
+    "size": [1080, 1920], "safe": [240, 120, 660, 120], "rail": [300, 840],
+    "video": { "crf": 16, "maxrate": 20 }, "audio": 192, "seconds": [3, 600], "megabytes": 500
+  },
+  "youtube-shorts": {
+    "size": [1080, 1920], "safe": [288, 192, 672, 48],
+    "video": { "crf": 14, "maxrate": 40 }, "audio": 320, "seconds": [1, 180], "megabytes": 2000
+  },
+  "instagram-feed": {
+    "size": [1080, 1350], "safe": [68, 54, 68, 54],
+    "video": { "crf": 16, "maxrate": 20 }, "audio": 128, "seconds": [3, 900], "megabytes": 300
+  },
+  "linkedin": {
+    "size": [1080, 1350], "safe": [68, 54, 68, 54],
+    "video": { "crf": 16, "maxrate": 24 }, "audio": 192, "seconds": [3, 900], "megabytes": 5000
+  },
+  "youtube": {
+    "size": [1920, 1080], "safe": [54, 96, 54, 96],
+    "video": { "crf": 14, "maxrate": 40 }, "audio": 320, "seconds": [1, 43200], "megabytes": 2000
+  }
+}

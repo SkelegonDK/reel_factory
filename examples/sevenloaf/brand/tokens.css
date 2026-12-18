@@ -1,0 +1,16 @@
+/* Brand tokens, from brand.md. Every colour here becomes a named material in Blender. */
+@font-face {
+  font-family: "Bricolage Grotesque";
+  src: url("fonts/bricolage-grotesque.woff2");
+  font-weight: 200 800;
+}
+
+:root {
+  --font: "Bricolage Grotesque";
+  --night: #141b4d;
+  --dusk: #2f3fa8;
+  --morning: #dfe6ff;
+  --sun: #ffc93c;
+  --crust: #b4561b;
+  --white: #ffffff;
+}
