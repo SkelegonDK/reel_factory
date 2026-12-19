@@ -135,13 +135,19 @@ def new(args):
 # --- Storyboard: measure and check -------------------------------------------------------
 
 
+def local_file(project, folder, link):
+    """The file a page in `folder` links to, if it is inside the project."""
+    file = folder / urllib.parse.unquote(link)
+    return file if file.resolve().is_relative_to(project) and file.is_file() else None
+
+
 def serve(project):
     """Serve the project to the page; nothing else may load, so renders never depend on the network."""
 
     def handle(route):
-        path = project / urllib.parse.unquote(urllib.parse.urlparse(route.request.url).path).lstrip("/")
-        if route.request.url.startswith(ORIGIN) and path.resolve().is_relative_to(project) and path.is_file():
-            route.fulfill(body=path.read_bytes(), content_type=mimetypes.guess_type(path.name)[0] or "application/octet-stream")
+        file = local_file(project, project, urllib.parse.urlparse(route.request.url).path.lstrip("/"))
+        if file and route.request.url.startswith(ORIGIN):
+            route.fulfill(body=file.read_bytes(), content_type=mimetypes.guess_type(file.name)[0] or "application/octet-stream")
         else:
             route.abort()
 
@@ -163,18 +169,18 @@ def pages(args):
             page.goto(f"{ORIGIN}/assets/pages/{source.name}")
             note = f"<!-- Written by reel.py. Edit assets/pages/{source.name} instead. -->"
             target = args.project / source.name
-            target.write_text(single_file(page.content(), source.parent).replace("<html", f"{note}\n<html", 1))
+            target.write_text(single_file(page.content(), source.parent, args.project).replace("<html", f"{note}\n<html", 1))
             print(target)
         browser.close()
 
 
-def single_file(text, folder):
-    """Put the styles, scripts, fonts and pictures a page links to inside it."""
+def single_file(text, folder, project):
+    """Put the styles, scripts, fonts and pictures a page links to inside it, but nothing from outside the project."""
 
     def embed(text, pattern, folder):
         def data(match):
-            file = folder / urllib.parse.unquote(html.unescape(match[2]))
-            if not file.is_file():
+            file = local_file(project, folder, html.unescape(match[2]))
+            if not file:
                 return match[0]
             kind = mimetypes.guess_type(file.name)[0] or "application/octet-stream"
             return f"{match[1]}data:{kind};base64,{base64.b64encode(file.read_bytes()).decode()}{match[3]}"
@@ -182,11 +188,17 @@ def single_file(text, folder):
         return re.sub(pattern, data, text)
 
     def style(match):
-        file = folder / match[1]
+        file = local_file(project, folder, html.unescape(match[1]))
+        if not file:
+            return match[0]
         return f"<style>\n{embed(file.read_text(), r'(url\([\"\']?)([^\"\')]+)([\"\']?\))', file.parent)}</style>"
 
+    def script(match):
+        file = local_file(project, folder, html.unescape(match[1]))
+        return f"<script>\n{file.read_text()}</script>" if file else match[0]
+
     text = re.sub(r'<link rel="stylesheet" href="([^"]+)">', style, text)
-    text = re.sub(r'<script src="([^"]+)"></script>', lambda m: f"<script>\n{(folder / m[1]).read_text()}</script>", text)
+    text = re.sub(r'<script src="([^"]+)"></script>', script, text)
     return embed(text, r'(<img[^>]*? src=")([^"]+)(")', folder)
 
 
