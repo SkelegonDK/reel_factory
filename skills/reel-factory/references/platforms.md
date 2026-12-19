@@ -49,7 +49,7 @@ looks good locally and turns to mush in the platform's encode.
 ## Another frame size
 
 Copy the reel's folder without `source/` and `exports/`, change `platforms` in `reel.json`, and set `--w`,
-`--h` and the `--safe-*` values at the top of `storyboard.html`; the check
+`--h` and the `--safe-*` values at the top of `assets/pages/storyboard.html`; the check
 names the right ones. Then compose the frames again. A 9:16 layout cropped to
 4:5 or 16:9 does not work.
 

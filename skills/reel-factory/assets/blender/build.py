@@ -394,7 +394,7 @@ def backgrounds(collection):
     margin = 0.3 * max(W, H)
     item = {"x": -margin, "y": -margin, "w": W + 2 * margin, "h": H + 2 * margin}
     for i, beat in enumerate(SCENE["frames"]):
-        z = BACKGROUND_Z + 0.1 * i
+        z = BACKGROUND_Z + i  # far enough apart that the tilted camera keeps their order
         obj = add(f"{beat['id']} background", plane("Background", item, (W / 2, H / 2)), collection, None, (0, 0, z))
         obj.data.materials.append(flat(beat["background"]))
         obj.scale = (depth_scale(z),) * 3

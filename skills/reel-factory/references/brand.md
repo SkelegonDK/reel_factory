@@ -21,7 +21,7 @@ When sources disagree, name the conflict and ask.
 
 ## Writing it down
 
-`brand-guidelines.html` has the headings. Keep each rule testable: "headlines in
+`assets/pages/brand-guidelines.html` has the headings. Keep each rule testable: "headlines in
 ExtraBold, sentence case, -2% tracking" rather than "bold, modern type".
 
 `assets/brand/tokens.css` holds the colours and fonts. Name colours by the

@@ -1,0 +1,89 @@
+<!doctype html>
+<!-- The five frames of the reel: design, copy, voiceover and motion in one
+     file. Open it in a browser; press S to toggle the safe zone. -->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Sevenloaf</title>
+    <link rel="stylesheet" href="../brand/tokens.css" />
+    <style>
+      /* Written by `reel.py new` for: instagram-reels, tiktok */
+      :root {
+        --w: 1080px;
+        --h: 1920px;
+        --safe-top: 269px;
+        --safe-right: 120px;
+        --safe-bottom: 672px;
+        --safe-left: 120px;
+      }
+    </style>
+    <link rel="stylesheet" href="board.css" />
+    <style>
+      .frame { color: var(--white); font-family: var(--font); }
+      .logo { position: absolute; left: var(--safe-left); top: calc(var(--safe-top) + 4px); display: flex; align-items: center; gap: 14px; font-size: 40px; font-weight: 700; }
+      .logo img { width: 56px; }
+      .headline { position: absolute; left: var(--safe-left); top: 384px; width: 840px; font-size: 92px; font-weight: 800; line-height: 1.04; letter-spacing: -0.02em; }
+      .day { color: var(--night); }
+      .art { position: absolute; }
+
+      .phone { position: absolute; left: 230px; top: 850px; width: 620px; padding: 44px 36px; border-radius: 64px; background: var(--white); box-shadow: 0 40px 90px rgb(20 27 77 / 0.35); color: var(--night); }
+      .phone h2 { font-size: 44px; font-weight: 800; margin-bottom: 28px; }
+      .row { display: flex; align-items: center; gap: 22px; padding: 22px; margin-bottom: 18px; border: 3px solid var(--morning); border-radius: 28px; font-size: 34px; font-weight: 600; }
+      .row.on { border-color: var(--sun); background: #fff6dc; }
+      .row img { width: 92px; }
+      .days { display: flex; gap: 12px; margin-top: 34px; font-size: 30px; font-weight: 700; text-align: center; }
+      .days span { flex: 1; padding: 20px 0; border-radius: 50px; background: var(--morning); }
+      .days .on { background: var(--night); color: var(--white); }
+
+      .pause { margin-top: 40px; padding: 26px; border-radius: 60px; background: var(--sun); font-size: 34px; font-weight: 700; text-align: center; }
+
+      .end { position: absolute; inset: var(--safe-top) var(--safe-right) var(--safe-bottom) var(--safe-left); display: flex; flex-direction: column; justify-content: center; gap: 44px; }
+      .end .headline { position: static; width: 660px; }
+      .lockup { display: flex; align-items: center; gap: 24px; font-size: 76px; font-weight: 800; letter-spacing: -0.02em; }
+      .lockup img { width: 112px; }
+      .url { align-self: flex-start; padding: 20px 40px; border-radius: 60px; background: var(--night); color: var(--white); font-size: 42px; font-weight: 700; }
+    </style>
+  </head>
+  <body>
+    <section class="frame" id="hook" data-say="Good bread sells out long before most of us wake up." style="background: var(--night)">
+      <div class="logo" data-persist="logo"><img src="../brand/logo.svg" alt="" />Sevenloaf</div>
+      <p class="headline" data-caption data-motion="rise"></p>
+      <img class="art" data-motion="rise" data-depth="front" src="../media/loaf.svg" alt="" style="left: 90px; top: 1040px; width: 900px" />
+    </section>
+
+    <section class="frame" id="tension" data-say="By nine, the queue has gone home and the shelf is down to crumbs." style="background: var(--dusk)">
+      <div class="logo" data-persist="logo"><img src="../brand/logo.svg" alt="" />Sevenloaf</div>
+      <p class="headline" data-caption data-motion="rise"></p>
+      <img class="art" data-motion="slide-left" data-depth="front" src="../media/shelf.svg" alt="" style="left: 90px; top: 960px; width: 900px" />
+    </section>
+
+    <section class="frame" id="turn" data-say="Sevenloaf bakes yours overnight and leaves it on your step, still warm, by seven." style="background: var(--morning)">
+      <div class="logo day" data-persist="logo"><img src="../brand/logo.svg" alt="" />Sevenloaf</div>
+      <p class="headline day" data-caption data-motion="rise"></p>
+      <img class="art" data-motion="rise" data-delay="0.2" data-depth="front" src="../media/door.svg" alt="" style="left: 0; top: 1020px; width: 1160px" />
+    </section>
+
+    <section class="frame" id="proof" data-seconds="6.8" data-say="Pick your loaf, pick your days, and press pause whenever you go away." style="background: var(--dusk)">
+      <div class="logo" data-persist="logo"><img src="../brand/logo.svg" alt="" />Sevenloaf</div>
+      <p class="headline" data-caption data-motion="rise"></p>
+      <div class="phone" data-motion="slide-left" data-tilt="12" data-depth="front" data-bleed>
+        <h2>Your bread</h2>
+        <div class="row on"><img src="../media/loaf.svg" alt="" />Country sourdough</div>
+        <div class="row"><img src="../media/loaf.svg" alt="" />Dark rye</div>
+        <div class="row"><img src="../media/loaf.svg" alt="" />Seeded spelt</div>
+        <div class="days"><span class="on">Mon</span><span>Tue</span><span class="on">Wed</span><span>Thu</span><span class="on">Fri</span></div>
+        <p class="pause">Pause deliveries</p>
+      </div>
+    </section>
+
+    <section class="frame" id="action" data-seconds="7.2" data-say="Order tonight, sleep in, and wake up to warm bread." style="background: var(--sun)">
+      <div class="end day">
+        <div class="lockup" data-motion="rise"><img data-safe src="../brand/logo-night.svg" alt="" />Sevenloaf</div>
+        <p class="headline" data-caption data-motion="rise" data-delay="0.1"></p>
+        <p class="url" data-motion="pop" data-cue="wake">sevenloaf.example</p>
+      </div>
+      <img class="art" data-motion="rise" data-delay="0.5" data-depth="front" src="../media/loaf.svg" alt="" style="left: 90px; top: 1380px; width: 900px" />
+    </section>
+    <script src="board.js"></script>
+  </body>
+</html>

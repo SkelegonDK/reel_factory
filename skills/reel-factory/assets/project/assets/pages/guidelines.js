@@ -22,3 +22,6 @@ for (const el of document.querySelectorAll("[data-pair]")) {
   const ratio = (light + 0.05) / (dark + 0.05);
   el.append(Object.assign(document.createElement("code"), { textContent: `${text} on ${surface}, ${ratio.toFixed(1)}:1` }));
 }
+
+// The single-file page keeps the result, so this runs once.
+document.currentScript.remove();

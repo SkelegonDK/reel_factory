@@ -1,14 +1,14 @@
 # The storyboard
 
-`storyboard.html` holds the five story beats, each a `<section class="frame">`
+`assets/pages/storyboard.html` holds the five story beats, each a `<section class="frame">`
 at full pixel size, shown smaller on the page. Write normal HTML and CSS. Open the file in a
 browser and press S to toggle the safe zone.
 
 ```html
 <section class="frame" id="proof" data-say="Pick your loaf, pick your days." style="background: var(--dusk)">
-  <div class="logo" data-persist="logo"><img src="assets/brand/logo.svg" alt="" />Sevenloaf</div>
+  <div class="logo" data-persist="logo"><img src="../brand/logo.svg" alt="" />Sevenloaf</div>
   <p class="headline" data-caption data-motion="rise"></p>
-  <img class="photo" data-motion="slide-left" data-depth="front" data-shots="days 1.6 70 40" src="assets/media/app.png" alt="" />
+  <img class="photo" data-motion="slide-left" data-depth="front" data-shots="days 1.6 70 40" src="../media/app.png" alt="" />
   <p class="chip" data-motion="pop" data-cue="loaf">Country sourdough</p>
 </section>
 ```

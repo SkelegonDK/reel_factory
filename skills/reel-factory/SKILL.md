@@ -8,10 +8,11 @@ metadata:
 
 # Reel factory
 
-Five HTML frames, one per story beat, are the whole reel: design, copy, voiceover lines and motion
-live in `storyboard.html`. A script measures every letter and box in Chrome,
-and Blender or Remotion is built from those measurements. What the user
-approves in the browser is what renders, and a change is made in one place.
+Five HTML frames, one per story beat, are the whole reel: design, copy,
+voiceover lines and motion live in `assets/pages/storyboard.html`. A script
+measures every letter and box in Chrome, and Blender or Remotion is built from
+those measurements. What the user approves in the browser is what renders, and a
+change is made in one place.
 
 `REEL` below stands for `uv run <this skill's directory>/scripts/reel.py`.
 
@@ -27,10 +28,15 @@ spring-launch/
   storyboard.html         the five story beats, for a 30-second ad
   source/                 the Blender file, or the Remotion project
   exports/                the finished videos, one per platform
-  assets/                 fonts, logos, pictures and sound the pages use
+  assets/                 the pages to edit, with their fonts, logos, pictures and sound
   brief.md, reel.json     purpose, and settings
   build/                  measurements and previews, written by the script
 ```
+
+The two HTML pages at the top are for reading: single files with everything
+inside, so they look right in any viewer. Never edit them. Edit the versions in
+`assets/pages/`, and `REEL pages <dir>` writes them again; `storyboard` does so
+too. Give the user links to the top ones.
 
 ## Rules
 
@@ -67,15 +73,15 @@ REEL new spring-launch --platform instagram-reels --platform tiktok --language d
 
 The length is 30 seconds unless you pass `--seconds`. `REEL new -h` lists the
 platforms. Read [references/brand.md](references/brand.md),
-then fill in `brand-guidelines.html` and `assets/brand/tokens.css`, and copy
-fonts and logos into `assets/brand/`. Look at the page, give the user its path,
-and have the guidelines confirmed.
+then fill in `assets/pages/brand-guidelines.html` and `assets/brand/tokens.css`, and copy
+fonts and logos into `assets/brand/`. Run `REEL pages <dir>`, look at the page,
+give the user its path, and have the guidelines confirmed.
 
 ## 2. Tone and purpose ⏸
 
 Settle the tone of the copy: form of address, three traits with an example line
 each, words to use and to avoid. Derive it from the source's own writing, and
-record it in `brand-guidelines.html`.
+record it in the brand guidelines.
 
 Then the purpose, in `brief.md`: one outcome, one audience, one thing to
 remember, one call to action, the length, and the evidence for every claim.
@@ -93,7 +99,7 @@ work muted, so the captions stay either way.
 ## 4. The five beats in HTML ⏸
 
 Read [references/storyboard.md](references/storyboard.md), then design the
-frames in `storyboard.html`. Run
+frames in `assets/pages/storyboard.html`. Run
 
 ```
 REEL storyboard <dir>
@@ -142,7 +148,7 @@ change things:
 
 | To change | Edit | Then |
 | --- | --- | --- |
-| Copy, layout, cues, motion | `storyboard.html` | `build` |
+| Copy, layout, cues, motion | `assets/pages/storyboard.html` | `build` |
 | Colours, fonts | `assets/brand/tokens.css` | `build` |
 | Music, grain, platforms | `reel.json` | `build` |
 | Motion the storyboard cannot describe | `source/build.py` (or `source/src/Reel.tsx`), this reel's own copy | `build` |

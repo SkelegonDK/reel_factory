@@ -40,13 +40,15 @@ spring-launch/
   storyboard.html         the five story beats, for a 30-second ad
   source/                 the Blender file, or the Remotion project
   exports/                the finished videos, one per platform
-  assets/                 fonts, logos, pictures and sound the pages use
+  assets/                 the pages to edit, with their fonts, logos, pictures and sound
   brief.md, reel.json     purpose, and settings
   build/                  measurements and previews, written by the script
 ```
 
-The source files are only made after you have approved the five beats. The
-folder comes with a `.gitignore` that keeps videos out of git.
+The two pages are single files with everything inside, so you can open them
+anywhere or send them to someone. The source files are only made after you have
+approved the five beats. The folder comes with a `.gitignore` that keeps videos
+out of git.
 
 [examples/sevenloaf](examples/sevenloaf) is such a folder.
 

@@ -6,6 +6,7 @@
 
   uv run reel.py doctor                            what this machine can render with
   uv run reel.py new <name> --platform <id> ...    create the reel's folder in the current directory
+  uv run reel.py pages <dir>                       write the two HTML pages as single files
   uv run reel.py storyboard <dir>                  measure and check the five frames
   uv run reel.py voices [--language da]            list ElevenLabs voices
   uv run reel.py voice <dir> --voice-id <id>       record the voiceover
@@ -16,6 +17,7 @@
 
 import argparse
 import base64
+import html
 import json
 import math
 import mimetypes
@@ -117,7 +119,7 @@ def new(args):
     for folder in ["brand/fonts", "media", "audio"]:
         (project / "assets" / folder).mkdir(parents=True, exist_ok=True)
     values = {"title": title, "language": args.language, "platforms": ", ".join(args.platform), "seconds": args.seconds, "width": width, "height": height, **safe}
-    for name in ["brand-guidelines.html", "storyboard.html", "brief.md"]:
+    for name in ["assets/pages/brand-guidelines.html", "assets/pages/storyboard.html", "brief.md"]:
         file = project / name
         file.write_text(re.sub(r"\{\{(\w+)\}\}", lambda m: str(values[m[1]]), file.read_text()))
     settings = {
@@ -146,6 +148,48 @@ def serve(project):
     return handle
 
 
+def pages(args):
+    """Write the brand guidelines and the storyboard as single files, which open correctly in any viewer."""
+    from playwright.sync_api import sync_playwright
+
+    with sync_playwright() as p:
+        browser = p.chromium.launch(executable_path=chrome())
+        page = browser.new_page()
+        page.route("**/*", serve(args.project))
+        for source in sorted((args.project / "assets/pages").glob("*.html")):
+            if "FILLME" in source.read_text():
+                print(f"not written yet: {source} still contains FILLME")
+                continue
+            page.goto(f"{ORIGIN}/assets/pages/{source.name}")
+            note = f"<!-- Written by reel.py. Edit assets/pages/{source.name} instead. -->"
+            target = args.project / source.name
+            target.write_text(single_file(page.content(), source.parent).replace("<html", f"{note}\n<html", 1))
+            print(target)
+        browser.close()
+
+
+def single_file(text, folder):
+    """Put the styles, scripts, fonts and pictures a page links to inside it."""
+
+    def embed(text, pattern, folder):
+        def data(match):
+            file = folder / urllib.parse.unquote(html.unescape(match[2]))
+            if not file.is_file():
+                return match[0]
+            kind = mimetypes.guess_type(file.name)[0] or "application/octet-stream"
+            return f"{match[1]}data:{kind};base64,{base64.b64encode(file.read_bytes()).decode()}{match[3]}"
+
+        return re.sub(pattern, data, text)
+
+    def style(match):
+        file = folder / match[1]
+        return f"<style>\n{embed(file.read_text(), r'(url\([\"\']?)([^\"\')]+)([\"\']?\))', file.parent)}</style>"
+
+    text = re.sub(r'<link rel="stylesheet" href="([^"]+)">', style, text)
+    text = re.sub(r'<script src="([^"]+)"></script>', lambda m: f"<script>\n{(folder / m[1]).read_text()}</script>", text)
+    return embed(text, r'(<img[^>]*? src=")([^"]+)(")', folder)
+
+
 def measure(project):
     """Everything on the five frames, as data; writes frame pictures and rasters to build/."""
     from playwright.sync_api import sync_playwright
@@ -160,7 +204,7 @@ def measure(project):
         page.route("**/*", serve(project))
         page.on("requestfailed", lambda request: failed.append(f"cannot load {request.url.removeprefix(ORIGIN + '/')}"))
         page.on("pageerror", lambda error: failed.append(f"script error: {error}"))
-        page.goto(f"{ORIGIN}/storyboard.html")
+        page.goto(f"{ORIGIN}/assets/pages/storyboard.html")
         page.evaluate("document.documentElement.classList.remove('show-safe'); document.documentElement.classList.add('measure')")
         page.evaluate("Promise.all([document.fonts.ready, ...[...document.images].map((i) => i.decode().catch(() => {}))])")
         if failed:
@@ -241,7 +285,7 @@ def check(project, board):
     (width, height), safe, rails = frame_spec(config(project)["platforms"])
     if board["safe"] != safe:
         errors.append(f"storyboard.html declares safe zone {board['safe']}, but the platforms in reel.json need {safe}")
-    for file in ["brand-guidelines.html", "assets/brand/tokens.css", "brief.md", "storyboard.html"]:
+    for file in ["assets/pages/brand-guidelines.html", "assets/brand/tokens.css", "brief.md", "assets/pages/storyboard.html"]:
         if "FILLME" in (project / file).read_text():
             errors.append(f"{file} still contains FILLME")
     if len(board["frames"]) != 5:
@@ -316,6 +360,7 @@ def contact_sheet(pictures, target, height=960):
 
 def storyboard(args):
     board = measure(args.project)
+    pages(args)
     for suffix, name in [("", "storyboard"), ("-safe", "storyboard-safe")]:
         contact_sheet([args.project / f"build/frames-html/{f['id']}{suffix}.png" for f in board["frames"]], args.project / f"build/{name}.png")
     check(args.project, board)
@@ -603,7 +648,7 @@ def load_scene(project):
     file = project / "build/scene.json"
     if not file.exists():
         sys.exit("error: there is no finished build; run build first.")
-    inputs = [project / name for name in ["storyboard.html", "reel.json", "assets/brand/tokens.css"]]
+    inputs = [project / name for name in ["assets/pages/storyboard.html", "reel.json", "assets/brand/tokens.css"]]
     if any(i.stat().st_mtime > file.stat().st_mtime for i in inputs):
         print("warning: the storyboard changed after the last build; run build to pick that up.")
     return json.loads(file.read_text())
@@ -711,6 +756,7 @@ def main():
     sub.add_argument("--language", default="en")
     sub.add_argument("--title")
     sub.add_argument("--seconds", type=int, default=30, help="target length")
+    command(pages)
     command(storyboard)
     command(voices, project=False).add_argument("--language")
     sub = command(voice)

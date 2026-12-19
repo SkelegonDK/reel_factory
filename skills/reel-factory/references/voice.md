@@ -30,6 +30,8 @@ below. Each `voice` run spends credits again.
    them). Save as `assets/audio/words.json`: `[{"text": "Good", "start": 0.0, "end": 0.21}, ...]`,
    one entry per word of the script, in seconds. Correct the spelling to match
    the script; keep the times.
+   Transcribe the saved file, uploaded as a file. Given its own generated take,
+   ElevenLabs returns the script with rough times, which can clip a word.
 3. Set it in `reel.json`:
    `"voice": {"file": "assets/audio/voiceover.mp3", "words": "assets/audio/words.json"}`
 
