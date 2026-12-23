@@ -3,7 +3,7 @@ name: reel-factory
 description: Create a branded short video (Instagram or Facebook Reel, TikTok, YouTube Short, Story, feed or landscape video) from brand guidelines to finished file. Takes a brand source, sets tone and purpose, writes a 5-beat story and script, designs five HTML frames inside the platform's safe zones, adds an optional ElevenLabs voiceover, and renders in Blender, or in Remotion when Blender is missing. Use when the user wants a reel, a short, a promo video or a motion ad for a brand.
 license: MIT
 metadata:
-  version: "1.0"
+  version: "1.1"
 ---
 
 # Reel factory
@@ -68,11 +68,16 @@ Create the folder from the directory the user is in. Platforms that share a
 frame size share one folder, and its safe zone satisfies all of them:
 
 ```
+# Vertical 9:16 reel (1080x1920)
 REEL new spring-launch --platform instagram-reels --platform tiktok --language da --title "Spring launch"
+
+# Regular 16:9 widescreen video (1920x1080, or --platform youtube-4k for 3840x2160)
+REEL new product-tour --platform youtube --platform instagram-landscape --platform tiktok-landscape --language en --title "Product tour"
 ```
 
 The length is 30 seconds unless you pass `--seconds`. `REEL new -h` lists the
-platforms. Read [references/brand.md](references/brand.md),
+platforms, and [references/platforms.md](references/platforms.md) details the
+codec, compression and BT.709 colour settings for each. Read [references/brand.md](references/brand.md),
 then fill in `assets/pages/brand-guidelines.html` and `assets/brand/tokens.css`, and copy
 fonts and logos into `assets/brand/`. Run `REEL pages <dir>`, look at the page,
 give the user its path, and have the guidelines confirmed.
@@ -165,11 +170,12 @@ it in the background. An interrupted Blender render resumes where it stopped.
 
 ```
 REEL render <dir>             # one file per platform
-REEL render <dir> --master    # and a ProRes master for further editing
+REEL render <dir> --master    # and a 10-bit ProRes 422 HQ master (for editing or direct YouTube upload)
 ```
 
-The videos land in `exports/`, each encoded for its platform and checked with
-`ffprobe`. The hook frame is saved beside them as a cover image. The codec choices are in
+The videos land in `exports/`, each encoded with minimal first-generation
+compression and full BT.709 1-1-1 colour metadata, then checked with `ffprobe`.
+The hook frame is saved beside them as a cover image. The codec and colour choices are in
 [references/platforms.md](references/platforms.md). Take frames from the
 finished file, look at them, and report the paths, length, size and anything
 that is still assumed or unlicensed.

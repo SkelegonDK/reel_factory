@@ -10,8 +10,9 @@ const IN_OUT = Easing.bezier(0.45, 0, 0.55, 1);
 
 const ENTER = 15;
 const SECTION_RISE = 20;
-const RISE = 40;
-const LIFT = 6;
+const UNIT = Math.min(scene.width, scene.height) / 1080;
+const RISE = Math.round(40 * UNIT);
+const LIFT = Math.round(6 * UNIT);
 const UNSPOKEN = 0.3;
 
 const { fps, width, exit: EXIT } = scene;

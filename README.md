@@ -26,8 +26,10 @@ if you do not have Blender, with an ElevenLabs voiceover if you want one.
 It animates type, drawings, photos and product screens. It does not edit filmed
 footage.
 
-It supports Instagram and Facebook Reels, Stories, TikTok, YouTube Shorts,
-4:5 feed video for Instagram and LinkedIn, and 16:9.
+It supports vertical 9:16 (Instagram and Facebook Reels, Stories, TikTok,
+YouTube Shorts), 4:5 feed video (Instagram, LinkedIn), and regular 16:9
+widescreen video (YouTube 1080p & 4K, Instagram landscape, TikTok landscape),
+encoded with minimal import compression and full BT.709 colour metadata.
 
 ## What you get
 

@@ -57,8 +57,13 @@ comes later in the HTML is drawn on top, so it may not have a deeper
 
 - Everything that must be read stays in the safe zone. Pictures may bleed
   under the platform's interface, but nothing there may be essential.
-- One focal point per frame. Headline at 72 px or more in a 1080 px frame,
-  nothing to be read below 28 px.
+- One focal point per frame. At 1080p (`1080x1920`, `1080x1350` or `1920x1080`),
+  keep headlines at 72 px or more and nothing to be read below 28 px; double
+  both numbers at 4K (`3840x2160`).
+- **16:9 landscape frames (`1920x1080` or `3840x2160`):** compose horizontally.
+  Use split-screen pairs (copy on the left, product screen or artwork on the
+  right, or reversed), asymmetric two-column grids and wide typographic
+  statements. Never drop a tall 9:16 stack into the middle of a widescreen canvas.
 - Product screens are unreadable at phone size: crop to the part that matters,
   or use `data-shots`. Cue the push on an early word, since it takes a second.
 - Use the brand's own shapes, spacing and imagery. Five centred headlines on

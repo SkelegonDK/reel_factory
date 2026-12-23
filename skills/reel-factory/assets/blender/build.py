@@ -41,15 +41,16 @@ ENTER = 15  # frames
 EXIT = SCENE["exit"]  # set in reel.py, which ends each beat's content this much early
 SECTION_RISE = 20
 SHOT_MOVE = FPS  # frames a push-in on an image takes
-RISE, LIFT = 40, 6  # px a group rises as it enters, and a word as it is spoken
+UNIT = min(W, H) / 1080  # 1 at 1080p (9:16, 4:5, 16:9), 2 at 4K
+RISE, LIFT = round(40 * UNIT), round(6 * UNIT)  # px a group rises as it enters, and a word as it is spoken
 UNSPOKEN = 0.3  # opacity of a word before it is spoken
 
 # The camera is never closer than where the storyboard was measured, so a push
 # cannot carry text out of the safe zone.
 PUSH = 0.96  # it starts the first and last beat this much wider
 YAW, PITCH = 1.0, 0.5  # degrees of orbit over the whole reel
-DEPTHS = {"back": -40.0, "mid": -14.0, "front": 0.0}  # one unit is 100 px at z = 0
-BACKGROUND_Z = -70.0
+DEPTHS = {"back": -40.0 * UNIT, "mid": -14.0 * UNIT, "front": 0.0}  # one unit is 100 px at z = 0
+BACKGROUND_Z = -70.0 * UNIT
 
 # --- Space -------------------------------------------------------------------------
 # A deeper layer is scaled up by its distance, so that with the camera at rest
@@ -394,7 +395,7 @@ def backgrounds(collection):
     margin = 0.3 * max(W, H)
     item = {"x": -margin, "y": -margin, "w": W + 2 * margin, "h": H + 2 * margin}
     for i, beat in enumerate(SCENE["frames"]):
-        z = BACKGROUND_Z + i  # far enough apart that the tilted camera keeps their order
+        z = BACKGROUND_Z + i * UNIT  # far enough apart that the tilted camera keeps their order
         obj = add(f"{beat['id']} background", plane("Background", item, (W / 2, H / 2)), collection, None, (0, 0, z))
         obj.data.materials.append(flat(beat["background"]))
         obj.scale = (depth_scale(z),) * 3
@@ -417,7 +418,7 @@ def camera(scene, collection):
         animate(rig, "rotation_euler", [(0, angle * (1 - 2 * axis) / 2, LINEAR), (TOTAL - 1, angle * (2 * axis - 1) / 2, IN_OUT)], axis)
     data = bpy.data.cameras.new("Camera")
     data.lens, data.sensor_width, data.sensor_fit = LENS, SENSOR, "HORIZONTAL"
-    data.clip_start, data.clip_end = 1, 500
+    data.clip_start, data.clip_end = 1, max(500, round(DIST * 8))
     obj = add("Camera", data, collection, rig)
     rest, wide = DIST - pivot, (DIST - pivot) / PUSH
     first, last = SCENE["frames"][0], SCENE["frames"][-1]
@@ -438,7 +439,7 @@ def film_grain(scene, amount):
     layers.scene = scene
     noise, seed, grain, mix = new("ShaderNodeTexNoise"), new("ShaderNodeMath"), new("ShaderNodeMath"), new("ShaderNodeMix")
     noise.noise_dimensions = "4D"
-    noise.inputs["Scale"].default_value, noise.inputs["Detail"].default_value = 0.35, 0
+    noise.inputs["Scale"].default_value, noise.inputs["Detail"].default_value = 0.35 / UNIT, 0
     seed.operation, seed.inputs[1].default_value = "MULTIPLY", 1.618  # new grain every frame
     grain.name = grain.label = "Amount"
     grain.operation, grain.inputs[1].default_value, grain.inputs[2].default_value = "MULTIPLY_ADD", amount, -amount / 2
@@ -463,7 +464,7 @@ def settings(scene):
     render.use_motion_blur, render.motion_blur_shutter = True, 0.5
     render.filter_size = 1.0
     render.dither_intensity = 0
-    render.image_settings.file_format, render.image_settings.color_mode = "PNG", "RGB"
+    render.image_settings.file_format, render.image_settings.color_mode, render.image_settings.color_depth = "PNG", "RGB", "16"
     render.use_overwrite = False  # an interrupted render resumes; every build clears the frames
     render.use_sequencer = False  # the sequencer only holds the sound
     scene.eevee.taa_render_samples = 64

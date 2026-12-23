@@ -118,7 +118,11 @@ def new(args):
     shutil.copytree(ASSETS / "project", project, dirs_exist_ok=True)
     for folder in ["brand/fonts", "media", "audio"]:
         (project / "assets" / folder).mkdir(parents=True, exist_ok=True)
-    values = {"title": title, "language": args.language, "platforms": ", ".join(args.platform), "seconds": args.seconds, "width": width, "height": height, **safe}
+    values = {
+        "title": title, "language": args.language, "platforms": ", ".join(args.platform), "seconds": args.seconds,
+        "width": width, "height": height, "zoom": f"{min(540 / width, 640 / height):.2f}",
+        "headline": round(88 * min(width, height) / 1080), "gap": round(32 * min(width, height) / 1080), **safe,
+    }
     for name in ["assets/pages/brand-guidelines.html", "assets/pages/storyboard.html", "brief.md"]:
         file = project / name
         file.write_text(re.sub(r"\{\{(\w+)\}\}", lambda m: str(values[m[1]]), file.read_text()))
@@ -209,10 +213,11 @@ def measure(project):
     for folder in ["frames-html", "raster"]:
         shutil.rmtree(project / "build" / folder, ignore_errors=True)
         (project / "build" / folder).mkdir(parents=True)
+    (width, height), _, _ = frame_spec(config(project)["platforms"])
     failed = []
     with sync_playwright() as p:
         browser = p.chromium.launch(executable_path=chrome())
-        page = browser.new_page(viewport={"width": 2000, "height": 2000}, device_scale_factor=2)
+        page = browser.new_page(viewport={"width": max(2000, width + 800), "height": max(2000, height + 800)}, device_scale_factor=1 if max(width, height) >= 3000 else 2)
         page.route("**/*", serve(project))
         page.on("requestfailed", lambda request: failed.append(f"cannot load {request.url.removeprefix(ORIGIN + '/')}"))
         page.on("pageerror", lambda error: failed.append(f"script error: {error}"))
@@ -346,12 +351,13 @@ def check(project, board):
                         if any(b["x"] + b["w"] > width - w and b["y"] + b["h"] > y for w, y in rails):
                             errors.append(f"{name}: {what!r} sits under the platform's button column")
                 if item["type"] == "text":
-                    if not item["overImage"] and (ratio := contrast(item["color"], item["backdrop"], item["opacity"])) < (3 if item["size"] >= 40 else 4.5):
+                    short = min(width, height)
+                    if not item["overImage"] and (ratio := contrast(item["color"], item["backdrop"], item["opacity"])) < (3 if item["size"] >= 40 * short / 1080 else 4.5):
                         warnings.append(f"{name}: {label!r} has contrast {ratio:.1f}:1")
                     if item["overImage"]:
                         warnings.append(f"{name}: {label!r} sits on an image; judge its contrast by eye")
-                    if item["size"] < width * 0.024:
-                        warnings.append(f"{name}: {label!r} is {item['size']:.0f}px, too small to read on a phone")
+                    if item["size"] < short * 0.024:
+                        warnings.append(f"{name}: {label!r} is {item['size']:.0f}px, too small to read comfortably")
                     texts += [(b["text"], b) for b in boxes(item)]
         for i, (label, a) in enumerate(texts):
             if hit := next((other for other, b in texts[:i] if overlap(a, b)), None):
@@ -362,19 +368,33 @@ def check(project, board):
         sys.exit("\n".join(f"error: {e}" for e in dict.fromkeys(errors)))
 
 
-def contact_sheet(pictures, target, height=960):
+def contact_sheet(pictures, target, height=960, landscape=False):
+    n = len(pictures)
     inputs = [arg for picture in pictures for arg in ("-i", picture)]
-    scaled = "".join(f"[{i}]scale=-2:{height},pad=iw+16:ih:8:0:white[s{i}];" for i in range(len(pictures)))
-    joined = "".join(f"[s{i}]" for i in range(len(pictures)))
-    stack = f"{joined}hstack={len(pictures)}" if len(pictures) > 1 else f"{joined}null"
+    cell_h = 540 if landscape else height
+    pad_y = 16 if landscape and n > 3 else 0
+    scaled = "".join(f"[{i}]scale=-2:{cell_h},pad=iw+16:ih+{pad_y}:8:{pad_y // 2}:white[s{i}];" for i in range(n))
+    joined = "".join(f"[s{i}]" for i in range(n))
+    if n == 1:
+        stack = f"{joined}null"
+    elif landscape and n > 3:
+        cols = math.ceil(n / 2)
+        slots = [
+            f"{'+'.join(f'w{c}' for c in range(i % cols)) or '0'}_{'h0' if i >= cols else '0'}"
+            for i in range(n)
+        ]
+        stack = f"{joined}xstack=inputs={n}:layout={'|'.join(slots)}:fill=white"
+    else:
+        stack = f"{joined}hstack={n}"
     ffmpeg(*inputs, "-filter_complex", scaled + stack, "-frames:v", "1", "-update", "1", target)
 
 
 def storyboard(args):
     board = measure(args.project)
     pages(args)
+    (width, height), _, _ = frame_spec(config(args.project)["platforms"])
     for suffix, name in [("", "storyboard"), ("-safe", "storyboard-safe")]:
-        contact_sheet([args.project / f"build/frames-html/{f['id']}{suffix}.png" for f in board["frames"]], args.project / f"build/{name}.png")
+        contact_sheet([args.project / f"build/frames-html/{f['id']}{suffix}.png" for f in board["frames"]], args.project / f"build/{name}.png", landscape=width > height)
     check(args.project, board)
     prepare_fonts(args.project, board)
     timeline(args.project, board)
@@ -690,7 +710,7 @@ def still(args):
     folder = args.project / "build/stills"
     shutil.rmtree(folder, ignore_errors=True)
     draw(args.project, folder, frames)
-    contact_sheet(sorted(folder.glob("f_*.png")), args.project / "build/stills.png")
+    contact_sheet(sorted(folder.glob("f_*.png")), args.project / "build/stills.png", landscape=scene["width"] > scene["height"])
     print(f"frames {frames}: {args.project}/build/stills.png")
 
 
@@ -707,25 +727,34 @@ def render(args):
         sys.exit(f"error: {count} frames rendered instead of {scene['total']}; run render again to resume.")
     name = re.sub(r"\W+", "-", scene["title"].lower()).strip("-") or "reel"
     picture = ["-framerate", scene["fps"], "-pattern_type", "glob", "-i", "f_*.png", "-i", project / "build/mix.wav"]
-    # PNG is full-range RGB; convert with the BT.709 matrix that the file then declares.
+    # PNG is full-range RGB; convert with accurate BT.709 chroma handling and write matching 1-1-1 tags.
     bt709 = ["-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-color_range", "tv"]
-    to_709 = "scale=out_color_matrix=bt709:out_range=tv,setparams=color_primaries=bt709:color_trc=bt709:colorspace=bt709"
+    to_709 = "scale=in_range=full:out_color_matrix=bt709:out_range=tv:flags=spline+accurate_rnd+full_chroma_int+full_chroma_inp"
+    tag_709 = "setparams=color_primaries=bt709:color_trc=bt709:colorspace=bt709:range=tv"
     (project / "exports").mkdir(exist_ok=True)
     if args.master:
         master = project / f"exports/{name}-master.mov"
-        ffmpeg(*picture, "-vf", to_709, "-c:v", "prores_ks", "-profile:v", "3", "-pix_fmt", "yuv422p10le", *bt709, "-c:a", "pcm_s16le", master, cwd=folder)
+        ffmpeg(
+            *picture, "-vf", f"{to_709},format=yuv422p10le,{tag_709}",
+            "-c:v", "prores_ks", "-profile:v", "3", "-vendor", "apl0", "-bits_per_mb", "8000", "-pix_fmt", "yuv422p10le",
+            *bt709, "-movflags", "+write_colr",
+            "-c:a", "pcm_s24le", "-ar", "48000", master, cwd=folder,
+        )
         print(master)
     ffmpeg("-i", project / f"build/frames-html/{scene['frames'][0]['id']}.png", "-q:v", "2", "-update", "1", project / f"exports/{name}-cover.jpg")
+    x264 = "ref=4:open-gop=0:aq-mode=3:deblock=-1,-1:colorprim=bt709:transfer=bt709:colormatrix=bt709:fullrange=off"
     for platform in config(project)["platforms"]:
         spec = PLATFORMS[platform]
         rate = spec["video"]["maxrate"]
+        level = spec["video"].get("level", "4.2")
         target = project / f"exports/{name}-{platform}.mp4"
         ffmpeg(
-            *picture, "-vf", to_709,
-            "-c:v", "libx264", "-preset", "slow", "-profile:v", "high", "-pix_fmt", "yuv420p", "-crf", spec["video"]["crf"],
-            "-maxrate", f"{rate}M", "-bufsize", f"{rate}M", "-bf", "2", "-g", scene["fps"] // 2, "-flags", "+cgop", *bt709,
-            "-c:a", "aac", "-b:a", f"{spec['audio']}k", "-ar", "48000", "-ac", "2",
-            # Instagram rejects edit lists and wants the index first.
+            *picture, "-vf", f"{to_709},format=yuv420p,{tag_709}",
+            "-c:v", "libx264", "-preset", "slow", "-profile:v", "high", "-level:v", level, "-pix_fmt", "yuv420p", "-crf", spec["video"]["crf"],
+            "-maxrate", f"{rate}M", "-bufsize", f"{rate * 2}M", "-bf", "2", "-g", scene["fps"] // 2, "-flags", "+cgop",
+            "-x264-params", x264, *bt709,
+            "-c:a", "aac", "-profile:a", "aac_low", "-b:a", f"{spec['audio']}k", "-ar", "48000", "-ac", "2",
+            # Instagram and YouTube reject edit lists and want the index first.
             "-use_editlist", "0", "-movflags", "+faststart+negative_cts_offsets", target,
             cwd=folder,
         )
@@ -734,19 +763,23 @@ def render(args):
 
 def verify(target, platform, scene):
     spec = PLATFORMS[platform]
-    entries = "stream=codec_name,profile,width,height,pix_fmt,color_space,r_frame_rate,nb_frames:format=duration,size,bit_rate"
+    entries = "stream=codec_name,profile,level,width,height,pix_fmt,color_space,color_primaries,color_transfer,color_range,field_order,r_frame_rate,nb_frames,sample_rate:format=duration,size,bit_rate"
     data = json.loads(run("ffprobe", "-v", "error", "-show_entries", entries, "-of", "json", target, capture_output=True, text=True).stdout)
     v = next(s for s in data["streams"] if "width" in s)
+    a = next((s for s in data["streams"] if "width" not in s), {})
     size, seconds = int(data["format"]["size"]) / 1e6, float(data["format"]["duration"])
     facts = {
         "video": (v["codec_name"], "h264"), "size": ([v["width"], v["height"]], spec["size"]), "pixels": (v["pix_fmt"], "yuv420p"),
-        "colour": (v.get("color_space"), "bt709"), "rate": (v["r_frame_rate"], f"{scene['fps']}/1"), "frames": (int(v["nb_frames"]), scene["total"]),
-        "audio": (next((s["codec_name"] for s in data["streams"] if "width" not in s), None), "aac"),
+        "matrix": (v.get("color_space"), "bt709"), "primaries": (v.get("color_primaries"), "bt709"),
+        "transfer": (v.get("color_transfer"), "bt709"), "range": (v.get("color_range"), "tv"),
+        "scan": (v.get("field_order"), "progressive"),
+        "rate": (v["r_frame_rate"], f"{scene['fps']}/1"), "frames": (int(v["nb_frames"]), scene["total"]),
+        "audio": (a.get("codec_name"), "aac"), "audio rate": (a.get("sample_rate"), "48000"),
     }
     wrong = [f"{k} is {got}, expected {want}" for k, (got, want) in facts.items() if got != want]
     if size > spec["megabytes"]:
         wrong.append(f"{size:.0f} MB is over the {spec['megabytes']} MB limit")
-    print(f"{target}: {seconds:.1f} s, {size:.1f} MB, {int(data['format']['bit_rate']) / 1e6:.1f} Mbps, H.264 {v['profile']}")
+    print(f"{target}: {seconds:.1f} s, {size:.1f} MB, {int(data['format']['bit_rate']) / 1e6:.1f} Mbps, H.264 {v['profile']} L{v['level'] / 10:.1f}, BT.709")
     if wrong:
         sys.exit("error: " + "; ".join(wrong))
 
