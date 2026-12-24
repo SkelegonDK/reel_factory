@@ -2,17 +2,19 @@
 # requires-python = ">=3.11"
 # dependencies = ["playwright>=1.50", "fonttools>=4.55", "brotli>=1.1"]
 # ///
-"""Turn a storyboard.html into a rendered reel.
+"""Turn a storyboard.html into a rendered reel, or graphics.html into still images.
 
   uv run reel.py doctor                            what this machine can render with
-  uv run reel.py new <name> --platform <id> ...    create the reel's folder in the current directory
-  uv run reel.py pages <dir>                       write the two HTML pages as single files
+  uv run reel.py new <name> --platform <id> ...    create a reel folder in the current directory
+  uv run reel.py new <name> --format <id> ...      create a still graphics folder
+  uv run reel.py pages <dir>                       write the HTML pages as single files
   uv run reel.py storyboard <dir>                  measure and check the five frames
+  uv run reel.py graphics <dir>                    measure and check the still graphics
   uv run reel.py voices [--language da]            list ElevenLabs voices
   uv run reel.py voice <dir> --voice-id <id>       record the voiceover
   uv run reel.py build <dir>                       build source/: the Blender file or Remotion project
   uv run reel.py still <dir> [--at 1.5 ...]        render test frames
-  uv run reel.py render <dir> [--master]           render and verify one video per platform in exports/
+  uv run reel.py render <dir> [--master]           render and verify videos or stills in exports/
 """
 
 import argparse
@@ -35,6 +37,7 @@ from pathlib import Path
 SKILL = Path(__file__).resolve().parent.parent
 ASSETS = SKILL / "assets"
 PLATFORMS = json.loads((SKILL / "scripts/platforms.json").read_text())
+GRAPHICS = json.loads((SKILL / "scripts/graphics.json").read_text())
 SIDES = ["top", "right", "bottom", "left"]
 ORIGIN = "http://reel.local"
 ELEVENLABS = "https://api.elevenlabs.io"
@@ -79,6 +82,10 @@ def config(project):
     return json.loads((project / "reel.json").read_text())
 
 
+def graphics_config(project):
+    return json.loads((project / "graphics.json").read_text())
+
+
 # --- Platforms ---------------------------------------------------------------------
 
 
@@ -90,6 +97,15 @@ def frame_spec(ids):
     safe = [max(PLATFORMS[i]["safe"][side] for i in ids) for side in range(4)]
     rails = [PLATFORMS[i]["rail"] for i in ids if "rail" in PLATFORMS[i]]
     return sizes.pop(), dict(zip(SIDES, safe)), rails
+
+
+def graphic_spec(ids):
+    """The size and safe margins of each still graphic format."""
+    if not ids:
+        sys.exit("error: select at least one graphic format.")
+    if len(set(ids)) != len(ids):
+        sys.exit(f"duplicate --format in {ids}; each format appears once.")
+    return {i: GRAPHICS[i] for i in ids}
 
 
 # --- Commands: doctor, new ------------------------------------------------------------
@@ -109,23 +125,37 @@ def doctor(_):
     print("engine:", "blender" if blender() else "remotion")
 
 
+def scaffold(project, page, values):
+    shutil.copytree(ASSETS / "project", project, dirs_exist_ok=True)
+    for folder in ["brand/fonts", "media", "audio"]:
+        (project / "assets" / folder).mkdir(parents=True, exist_ok=True)
+    if page == "graphics":
+        (project / "assets/pages/storyboard.html").unlink()
+        shutil.copyfile(ASSETS / "graphics/brief.md", project / "brief.md")
+        shutil.copyfile(ASSETS / "graphics/graphics.html", project / "assets/pages/graphics.html")
+    for name in ["assets/pages/brand-guidelines.html", f"assets/pages/{page}.html", "brief.md"]:
+        file = project / name
+        fields = values.copy()
+        if file.suffix == ".html":
+            for key in ("title", "language"):
+                fields[key] = html.escape(fields[key])
+        file.write_text(re.sub(r"\{\{(\w+)\}\}", lambda m: str(fields[m[1]]), file.read_text()))
+
+
 def new(args):
     project = args.project
     if project.exists() and any(project.iterdir()):
         sys.exit(f"{project} is not empty.")
+    if args.format:
+        return new_graphics(args)
     (width, height), safe, _ = frame_spec(args.platform)
     title = args.title or project.name
-    shutil.copytree(ASSETS / "project", project, dirs_exist_ok=True)
-    for folder in ["brand/fonts", "media", "audio"]:
-        (project / "assets" / folder).mkdir(parents=True, exist_ok=True)
     values = {
         "title": title, "language": args.language, "platforms": ", ".join(args.platform), "seconds": args.seconds,
         "width": width, "height": height, "zoom": f"{min(540 / width, 640 / height):.2f}",
         "headline": round(88 * min(width, height) / 1080), "gap": round(32 * min(width, height) / 1080), **safe,
     }
-    for name in ["assets/pages/brand-guidelines.html", "assets/pages/storyboard.html", "brief.md"]:
-        file = project / name
-        file.write_text(re.sub(r"\{\{(\w+)\}\}", lambda m: str(values[m[1]]), file.read_text()))
+    scaffold(project, "storyboard", values)
     settings = {
         "title": title, "platforms": args.platform, "seconds": args.seconds, "fps": 30,
         "beats_approved": False,
@@ -134,6 +164,37 @@ def new(args):
     }
     (project / "reel.json").write_text(json.dumps(settings, indent=2) + "\n")
     print(f"{project}: {width}x{height}, safe zone {safe}, engine {settings['engine']}")
+
+
+def new_graphics(args):
+    project = args.project
+    formats = list(dict.fromkeys(args.format))
+    specs = graphic_spec(formats)
+    title = args.title or project.name
+    styles, frames = [], []
+    for name in formats:
+        spec = specs[name]
+        width, height = spec["size"]
+        top, right, bottom, left = spec["safe"]
+        zoom = f"{min(540 / width, 400 / height, 1):.2f}"
+        headline = round(88 * min(width, height) / 1080)
+        styles.append(
+            f"      /* {spec['label']}: {width}x{height} */\n"
+            f"      #{name} {{ --w: {width}px; --h: {height}px; --zoom: {zoom}; --headline: {headline}px; "
+            f"--safe-top: {top}px; --safe-right: {right}px; --safe-bottom: {bottom}px; --safe-left: {left}px; }}"
+        )
+        frames.append(
+            f'    <section class="frame" id="{name}" style="background: var(--surface)">\n'
+            f'      <div class="copy"><p class="headline">FILLME</p></div>\n'
+            f"    </section>"
+        )
+    values = {
+        "title": title, "language": args.language, "formats": ", ".join(specs[n]["label"] for n in formats),
+        "styles": "\n".join(styles), "frames": "\n".join(frames),
+    }
+    scaffold(project, "graphics", values)
+    (project / "graphics.json").write_text(json.dumps({"title": title, "formats": formats, "language": args.language}, indent=2) + "\n")
+    print(f"{project}: " + ", ".join(f"{n} {specs[n]['size'][0]}x{specs[n]['size'][1]}" for n in formats))
 
 
 # --- Storyboard: measure and check -------------------------------------------------------
@@ -183,6 +244,8 @@ def single_file(text, folder, project):
 
     def embed(text, pattern, folder):
         def data(match):
+            if match[2].startswith(("data:", "#")):
+                return match[0]
             file = local_file(project, folder, html.unescape(match[2]))
             if not file:
                 return match[0]
@@ -191,19 +254,45 @@ def single_file(text, folder, project):
 
         return re.sub(pattern, data, text)
 
+    def css(text, folder):
+        return embed(text, r"""(url\(["']?)([^"')]+)(["']?\))""", folder)
+
     def style(match):
         file = local_file(project, folder, html.unescape(match[1]))
         if not file:
             return match[0]
-        return f"<style>\n{embed(file.read_text(), r'(url\([\"\']?)([^\"\')]+)([\"\']?\))', file.parent)}</style>"
+        return f"<style>\n{css(file.read_text(), file.parent)}</style>"
 
     def script(match):
         file = local_file(project, folder, html.unescape(match[1]))
         return f"<script>\n{file.read_text()}</script>" if file else match[0]
 
+    text = re.sub(r'<style\b[^>]*>.*?</style>| style="[^"]*"', lambda m: css(m[0], folder), text, flags=re.S)
     text = re.sub(r'<link rel="stylesheet" href="([^"]+)">', style, text)
     text = re.sub(r'<script src="([^"]+)"></script>', script, text)
     return embed(text, r'(<img[^>]*? src=")([^"]+)(")', folder)
+
+
+def open_board(page, project, name):
+    """Wait for local assets before measuring either kind of board."""
+    failed = []
+    page.route("**/*", serve(project))
+    page.on("requestfailed", lambda request: failed.append(f"cannot load {request.url.removeprefix(ORIGIN + '/')}"))
+    page.on("pageerror", lambda error: failed.append(f"script error: {error}"))
+    page.goto(f"{ORIGIN}/assets/pages/{name}.html")
+    broken = page.evaluate("""async () => {
+        document.documentElement.classList.remove("show-safe");
+        document.documentElement.classList.add("measure");
+        const images = [...document.images].map(async image => {
+            try { await image.decode(); }
+            catch { return image.currentSrc || image.src; }
+        });
+        await document.fonts.ready;
+        return (await Promise.all(images)).filter(Boolean);
+    }""")
+    failed.extend(f"cannot decode {url[:160]}" for url in broken)
+    if failed:
+        sys.exit("\n".join(sorted(set(failed))))
 
 
 def measure(project):
@@ -214,18 +303,10 @@ def measure(project):
         shutil.rmtree(project / "build" / folder, ignore_errors=True)
         (project / "build" / folder).mkdir(parents=True)
     (width, height), _, _ = frame_spec(config(project)["platforms"])
-    failed = []
     with sync_playwright() as p:
         browser = p.chromium.launch(executable_path=chrome())
         page = browser.new_page(viewport={"width": max(2000, width + 800), "height": max(2000, height + 800)}, device_scale_factor=1 if max(width, height) >= 3000 else 2)
-        page.route("**/*", serve(project))
-        page.on("requestfailed", lambda request: failed.append(f"cannot load {request.url.removeprefix(ORIGIN + '/')}"))
-        page.on("pageerror", lambda error: failed.append(f"script error: {error}"))
-        page.goto(f"{ORIGIN}/assets/pages/storyboard.html")
-        page.evaluate("document.documentElement.classList.remove('show-safe'); document.documentElement.classList.add('measure')")
-        page.evaluate("Promise.all([document.fonts.ready, ...[...document.images].map((i) => i.decode().catch(() => {}))])")
-        if failed:
-            sys.exit("\n".join(sorted(set(failed))) + "\nCopy remote files into the project; a reel must not depend on the network.")
+        open_board(page, project, "storyboard")
         board = page.evaluate((SKILL / "scripts/extract.js").read_text())
         ids = [frame["id"] for frame in board["frames"]]
         if len(set(ids)) < len(ids) or not all(re.fullmatch(r"[a-zA-Z][\w-]*", i) for i in ids):
@@ -402,6 +483,115 @@ def storyboard(args):
     print(f"ok: {board['total'] / board['fps']:.1f} s, see {args.project}/build/storyboard-safe.png")
 
 
+# --- Still graphics: measure, check, preview ---------------------------------------------------
+
+
+def measure_graphics(project):
+    """Screenshot each still graphic at its exact pixel size and read its text and safe boxes."""
+    from playwright.sync_api import sync_playwright
+
+    folder = project / "build/frames-html"
+    shutil.rmtree(folder, ignore_errors=True)
+    folder.mkdir(parents=True)
+    specs = graphic_spec(graphics_config(project)["formats"])
+    sizes = [spec["size"] for spec in specs.values()]
+    with sync_playwright() as p:
+        browser = p.chromium.launch(executable_path=chrome())
+        page = browser.new_page(
+            viewport={"width": max(1600, max(w for w, _ in sizes) + 800), "height": max(1600, max(h for _, h in sizes) + 800)},
+            device_scale_factor=1,
+        )
+        open_board(page, project, "graphics")
+        board = page.evaluate((SKILL / "scripts/stills.js").read_text())
+        ids = [frame["id"] for frame in board["frames"]]
+        if sorted(ids) != sorted(specs):
+            sys.exit(f"error: expected one frame per format {list(specs)}, found {ids}")
+        for frame in board["frames"]:
+            page.locator(f"#{frame['id']}").screenshot(path=folder / f"{frame['id']}.png", scale="css")
+        browser.close()
+    return board
+
+
+def check_graphics(project, board):
+    """Errors stop the export; warnings are for the designer's judgement."""
+    errors, warnings = list(board["problems"]), []
+    specs = graphic_spec(graphics_config(project)["formats"])
+    for file in ["assets/pages/brand-guidelines.html", "assets/brand/tokens.css", "brief.md", "assets/pages/graphics.html"]:
+        if "FILLME" in (project / file).read_text():
+            errors.append(f"{file} still contains FILLME")
+    for frame in board["frames"]:
+        name = frame["id"]
+        spec = specs[name]
+        width, height = spec["size"]
+        safe = dict(zip(SIDES, spec["safe"]))
+        if (frame["width"], frame["height"]) != (width, height):
+            errors.append(f"{name}: is {frame['width']:g}x{frame['height']:g}, not {width}x{height}")
+        if frame["background"][3] < 1 and frame["backgroundImage"] == "none":
+            errors.append(f"{name}: needs an opaque background colour or image")
+        texts = []
+        for item in frame["texts"]:
+            label = item["text"]
+            for b in item["rects"]:
+                if item["bleed"]:
+                    continue
+                outside = [
+                    side
+                    for side, gap in zip(SIDES, [b["y"], width - b["x"] - b["w"], height - b["y"] - b["h"], b["x"]])
+                    if gap < safe[side] - 1
+                ]
+                if outside:
+                    errors.append(f"{name}: {label!r} crosses the {' and '.join(outside)} safe zone")
+            if not item["overImage"]:
+                ratio = contrast(item["color"], item["backdrop"], item["opacity"])
+                if ratio < (3 if item["size"] >= 40 * min(width, height) / 1080 else 4.5):
+                    warnings.append(f"{name}: {label!r} has contrast {ratio:.1f}:1")
+            else:
+                warnings.append(f"{name}: {label!r} sits on an image or gradient; judge its contrast by eye")
+            if item["size"] < max(14, min(width, height) * 0.024):
+                warnings.append(f"{name}: {label!r} is {item['size']:.0f}px, too small to read comfortably")
+            texts += [(label, b) for b in item["rects"]]
+        for item in frame["safes"]:
+            for side, gap in zip(SIDES, [item["y"], width - item["x"] - item["w"], height - item["y"] - item["h"], item["x"]]):
+                if gap < safe[side] - 1:
+                    errors.append(f"{name}: <{item['type']} data-safe> crosses the {side} safe zone")
+        for i, (label, a) in enumerate(texts):
+            if hit := next((other for other, b in texts[:i] if overlap(a, b)), None):
+                errors.append(f"{name}: {label!r} overlaps {hit!r}")
+    for warning in dict.fromkeys(warnings):
+        print("warning:", warning)
+    if errors:
+        sys.exit("\n".join(f"error: {e}" for e in dict.fromkeys(errors)))
+
+
+def graphic_sheet(pictures, target, cell_w=720, cell_h=540, cols=2):
+    """A grid of stills, each fitted inside one cell so wide and tall formats stay readable."""
+    n = len(pictures)
+    inputs = [arg for picture in pictures for arg in ("-i", picture)]
+    graph = [
+        f"[{i}:v]scale={cell_w}:{cell_h}:force_original_aspect_ratio=decrease:force_divisible_by=2,"
+        f"pad={cell_w}:{cell_h}:(ow-iw)/2:(oh-ih)/2:color=0x2b2b2b[s{i}]"
+        for i in range(n)
+    ]
+    joined = "".join(f"[s{i}]" for i in range(n))
+    if n == 1:
+        graph.append(f"{joined}null,format=rgb24[out]")
+    else:
+        layout = "|".join(f"{(i % cols) * cell_w}_{(i // cols) * cell_h}" for i in range(n))
+        graph.append(f"{joined}xstack=inputs={n}:layout={layout}:fill=0x2b2b2b,format=rgb24[out]")
+    ffmpeg(*inputs, "-filter_complex", ";".join(graph), "-map", "[out]", "-frames:v", "1", "-update", "1", target)
+
+
+def graphics(args):
+    board = measure_graphics(args.project)
+    pages(args)
+    check_graphics(args.project, board)
+    graphic_sheet(
+        [args.project / f"build/frames-html/{frame['id']}.png" for frame in board["frames"]],
+        args.project / "build/graphics.png",
+    )
+    print(f"ok: {len(board['frames'])} graphics, see {args.project}/build/graphics.png")
+
+
 # --- Voice ------------------------------------------------------------------------------------
 
 
@@ -485,6 +675,11 @@ def spoken(project, board):
         if i >= len(words) or bare(words[i]["text"]) != bare(word):
             heard = words[i]["text"] if i < len(words) else "nothing"
             sys.exit(f"error: {frame}: the recording says {heard!r} where data-say has {word!r}. Record again, or fix {recording['words']}.")
+        start, end = words[i].get("start"), words[i].get("end")
+        valid = all(isinstance(t, (int, float)) and math.isfinite(t) for t in (start, end))
+        previous = words[i - 1]["start"] if i else 0
+        if not valid or not previous <= start < end:
+            sys.exit(f"error: {frame}: invalid timestamps for {word!r} in {recording['words']}")
     if len(words) > len(expected):
         sys.exit(f"error: the recording has {len(words) - len(expected)} more words than the storyboard.")
     result, i = [], 0
@@ -644,13 +839,14 @@ TRANSITIONS = ["rise", "fade", "cut"]
 
 def build(args):
     project, source = args.project, args.project / "source"
-    if not config(project)["beats_approved"]:
+    if config(project)["beats_approved"] is not True:
         sys.exit('error: the five beats are not approved. Show them to the user; when they agree, set "beats_approved": true in reel.json.')
     engine = config(project)["engine"]
     started = (source / {"blender": "build.py", "remotion": "package.json"}[engine]).exists()
     if source.exists() and not started:
         sys.exit(f"error: {source} was not made for {engine}; move it away first.")
-    (project / "build/scene.json").unlink(missing_ok=True)
+    scene_file = project / "build/scene.json"
+    scene_file.unlink(missing_ok=True)
     board = measure(project)
     check(project, board)
     timeline(project, board)
@@ -659,30 +855,36 @@ def build(args):
     (width, height), _, _ = frame_spec(config(project)["platforms"])
     keep = ["frames", "fonts", "tokens", "total", "fps"]
     scene = {k: board[k] for k in keep} | {"title": config(project)["title"], "grain": config(project)["grain"], "width": width, "height": height, "exit": EXIT}
-    (project / "build/scene.json").write_text(json.dumps(scene, ensure_ascii=False, indent=1))
-    shutil.rmtree(project / "build/frames", ignore_errors=True)
-    if not started:
-        shutil.copytree(ASSETS / engine, source)
-    print_timeline(project, board)
-    if engine == "blender":
-        log = subprocess.run([blender() or sys.exit("Blender not found; set BLENDER or use \"engine\": \"remotion\"."), "-b", "--factory-startup", "--python-exit-code", "1", "-P", source / "build.py"], capture_output=True, text=True, stdin=subprocess.DEVNULL)
-        if log.returncode:
-            sys.exit(log.stdout[-3000:] + log.stderr[-3000:])
-        print(f"built {source}/reel.blend")
-    else:
-        if not (source / "node_modules").exists():
-            run("bun", "install", cwd=source)
-        run("bun", "run", "lint", cwd=source)
-        print(f"built {source}; preview with: cd {source} && bun run dev")
+    try:
+        scene_file.write_text(json.dumps(scene, ensure_ascii=False, indent=1))
+        shutil.rmtree(project / "build/frames", ignore_errors=True)
+        if not started:
+            shutil.copytree(ASSETS / engine, source)
+        print_timeline(project, board)
+        if engine == "blender":
+            log = subprocess.run([blender() or sys.exit("Blender not found; set BLENDER or use \"engine\": \"remotion\"."), "-b", "--factory-startup", "--python-exit-code", "1", "-P", source / "build.py"], capture_output=True, text=True, stdin=subprocess.DEVNULL)
+            if log.returncode:
+                sys.exit(log.stdout[-3000:] + log.stderr[-3000:])
+            print(f"built {source}/reel.blend")
+        else:
+            if not (source / "node_modules").exists():
+                run("bun", "install", cwd=source)
+            run("bun", "run", "lint", cwd=source)
+            print(f"built {source}; preview with: cd {source} && bun run dev")
+    except BaseException:
+        scene_file.unlink(missing_ok=True)
+        raise
 
 
 def load_scene(project):
     file = project / "build/scene.json"
     if not file.exists():
         sys.exit("error: there is no finished build; run build first.")
-    inputs = [project / name for name in ["assets/pages/storyboard.html", "reel.json", "assets/brand/tokens.css"]]
-    if any(i.stat().st_mtime > file.stat().st_mtime for i in inputs):
-        print("warning: the storyboard changed after the last build; run build to pick that up.")
+    built = file.stat().st_mtime_ns
+    inputs = [project / "reel.json", *(project / "assets").rglob("*")]
+    for item in inputs:
+        if item.stat().st_mtime_ns > built:
+            sys.exit(f"error: {item.relative_to(project)} changed since the last build; run build again.")
     return json.loads(file.read_text())
 
 
@@ -716,6 +918,10 @@ def still(args):
 
 def render(args):
     project = args.project
+    if (project / "graphics.json").exists():
+        if args.master:
+            sys.exit("error: --master is only for video projects.")
+        return render_graphics(project)
     scene = load_scene(project)
     folder = project / "build/frames"
     blend = project / "source/reel.blend"
@@ -784,6 +990,41 @@ def verify(target, platform, scene):
         sys.exit("error: " + "; ".join(wrong))
 
 
+def render_graphics(project):
+    """Encode each still graphic as a high-quality JPEG and verify its size, pixels and file limit."""
+    board = measure_graphics(project)
+    check_graphics(project, board)
+    specs = graphic_spec(graphics_config(project)["formats"])
+    name = re.sub(r"\W+", "-", graphics_config(project)["title"].lower()).strip("-") or "graphic"
+    (project / "exports").mkdir(exist_ok=True)
+    for frame in board["frames"]:
+        fid = frame["id"]
+        spec = specs[fid]
+        target = project / f"exports/{name}-{fid}.jpg"
+        source = project / f"build/frames-html/{fid}.png"
+        limit = spec.get("megabytes")
+        for quality in range(2, 32, 2):
+            ffmpeg("-i", source, "-q:v", str(quality), "-frames:v", "1", "-update", "1", target)
+            if not limit or target.stat().st_size <= limit * 1e6:
+                break
+        verify_graphic(target, fid, spec)
+
+
+def verify_graphic(target, fid, spec):
+    entries = "stream=codec_name,width,height:format=size"
+    data = json.loads(run("ffprobe", "-v", "error", "-show_entries", entries, "-of", "json", target, capture_output=True, text=True).stdout)
+    v = data["streams"][0]
+    size = int(data["format"]["size"])
+    width, height = spec["size"]
+    facts = {"codec": (v["codec_name"], "mjpeg"), "width": (v["width"], width), "height": (v["height"], height)}
+    wrong = [f"{k} is {got}, expected {want}" for k, (got, want) in facts.items() if got != want]
+    if spec.get("megabytes") and size > spec["megabytes"] * 1e6:
+        wrong.append(f"{size / 1e6:.1f} MB is over the {spec['megabytes']} MB limit")
+    print(f"{target}: {v['width']}x{v['height']}, {size / 1e6:.2f} MB, JPEG")
+    if wrong:
+        sys.exit("error: " + "; ".join(wrong))
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     commands = parser.add_subparsers(required=True)
@@ -797,12 +1038,15 @@ def main():
 
     command(doctor, project=False)
     sub = command(new)
-    sub.add_argument("--platform", action="append", choices=PLATFORMS, required=True)
+    kind = sub.add_mutually_exclusive_group(required=True)
+    kind.add_argument("--platform", action="append", choices=PLATFORMS, help="video platform; repeat to share one frame")
+    kind.add_argument("--format", action="append", choices=GRAPHICS, help="still graphic format; repeat for more formats")
     sub.add_argument("--language", default="en")
     sub.add_argument("--title")
-    sub.add_argument("--seconds", type=int, default=30, help="target length")
+    sub.add_argument("--seconds", type=int, default=30, help="target length for video")
     command(pages)
     command(storyboard)
+    command(graphics)
     command(voices, project=False).add_argument("--language")
     sub = command(voice)
     sub.add_argument("--voice-id", required=True)

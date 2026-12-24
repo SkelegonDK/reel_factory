@@ -3,7 +3,7 @@ build/
 node_modules/
 *.blend1
 
-# Videos do not belong in git
+# Exports do not belong in git
 exports/
 *.mp4
 *.mov

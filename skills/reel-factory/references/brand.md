@@ -39,7 +39,7 @@ Copy the font files into `assets/brand/fonts/` (woff2, ttf, otf; variable fonts 
 fine) with one `@font-face` each. A font installed on the machine or loaded
 from a CDN does not count.
 
-Licences matter: a web-font licence often does not cover video. Record the
+Licences matter: a web-font licence often does not cover video or rendered images. Record the
 licence of every file. If it is unknown, tell the user before the reel is
 published, and offer an open alternative.
 

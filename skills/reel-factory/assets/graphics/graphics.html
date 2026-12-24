@@ -1,0 +1,32 @@
+<!doctype html>
+<!-- The still graphics: design, copy and layout in one file. Open it in a
+     browser; press S to toggle the safe zone. Each <section class="frame"> is
+     one format at its exact pixel size. -->
+<html lang="{{language}}">
+  <head>
+    <meta charset="utf-8" />
+    <title>{{title}}</title>
+    <link rel="stylesheet" href="../brand/tokens.css" />
+    <style>
+      /* Written by `reel.py new` for: {{formats}} */
+{{styles}}
+    </style>
+    <link rel="stylesheet" href="board.css" />
+    <style>
+      .frame { color: var(--ink); font-family: var(--font); }
+      .copy {
+        position: absolute;
+        inset: var(--safe-top) var(--safe-right) var(--safe-bottom) var(--safe-left);
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        gap: 32px;
+      }
+      .headline { font-size: var(--headline); font-weight: 700; line-height: 1.1; }
+    </style>
+  </head>
+  <body>
+{{frames}}
+    <script src="board.js"></script>
+  </body>
+</html>
